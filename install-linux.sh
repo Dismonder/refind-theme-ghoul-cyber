@@ -4,10 +4,21 @@
 # rEFInd and missing packages if needed). Extra arguments are passed on, e.g.
 #   ./install-linux.sh --theme night-city
 #   ./install-linux.sh --dry-run
+# Release archive: runs build_and_deploy_theme next to this file (no Python needed).
+# Source checkout without that program: runs build_and_deploy_theme.py with Python 3.9+.
 # The script folder is not entered: relative paths in the arguments keep
 # meaning what the caller typed.
 self=$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")
 dir=$(cd -- "$(dirname -- "$self")" && pwd) || exit 1
+
+if [ -f "$dir/build_and_deploy_theme" ]; then
+    if [ ! -x "$dir/build_and_deploy_theme" ]; then
+        echo "$dir/build_and_deploy_theme is not executable. Run:"
+        echo "  chmod +x '$dir/build_and_deploy_theme'"
+        exit 1
+    fi
+    exec "$dir/build_and_deploy_theme" "$@"
+fi
 
 for candidate in python3 python; do
     if command -v "$candidate" >/dev/null 2>&1 &&

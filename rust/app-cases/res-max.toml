@@ -1,0 +1,4 @@
+bin.name = "build_and_deploy_theme"
+args = ["--check-config", "--no-config", "--resolution", "7680x4320", "--bluetooth", "off"]
+status.code = 0
+fs.sandbox = true

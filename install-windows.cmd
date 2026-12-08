@@ -1,7 +1,9 @@
 @echo off
 rem Ghoul Cyber - double-click installer for Windows.
-rem Finds (or installs) Python 3, then builds the theme for this screen and
-rem installs it together with rEFInd. Extra arguments are passed on, e.g.
+rem Builds the theme for this screen and installs it together with rEFInd.
+rem Release archive: runs build_and_deploy_theme.exe next to this file (no Python needed).
+rem Source checkout without that program: finds (or installs) Python 3 and runs
+rem build_and_deploy_theme.py. Extra arguments are passed on, e.g.
 rem   install-windows.cmd --theme night-city
 rem   install-windows.cmd --remove-refind
 rem The script folder is not entered: relative paths in the arguments keep
@@ -14,8 +16,9 @@ if "%HERE:~0,2%"=="\\" (
     echo Copy the unpacked folder to a local disk, then run this file again.
     goto :fail
 )
-if not exist "%~dp0build_and_deploy_theme.py" goto :unpack
 if not exist "%~dp0themes\" goto :unpack
+if exist "%~dp0build_and_deploy_theme.exe" goto :run_exe
+if not exist "%~dp0build_and_deploy_theme.py" goto :unpack
 
 call :find_python
 if not defined PY (
@@ -30,6 +33,13 @@ if not defined PY goto :no_python
 
 rem one plain line: %* inside a ( ) block would break on a ")" in an argument
 %PY% "%~dp0build_and_deploy_theme.py" --install %*
+goto :ran
+
+:run_exe
+rem same, for the program of the release archive
+"%~dp0build_and_deploy_theme.exe" --install %*
+
+:ran
 set "CODE=%ERRORLEVEL%"
 echo.
 if not "%CODE%"=="0" echo Something went wrong - read the message above. Nothing is changed unless it says so.

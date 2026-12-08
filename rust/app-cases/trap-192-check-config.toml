@@ -1,0 +1,4 @@
+bin.name = "build_and_deploy_theme"
+args = ["--check-config", "--no-config", "--resolution", "1920x1080", "--bluetooth", "off", "--build-only", "--output-dir", "héllo wörld"]
+status.code = 0
+fs.sandbox = true

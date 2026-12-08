@@ -1,0 +1,5 @@
+bin.name = "build_and_deploy_theme"
+args = ["--check-config", "--config", "cfg.json", "--bluetooth", "off"]
+status.code = 0
+fs.sandbox = true
+fs.base = "cfg-dotted-keys.in"

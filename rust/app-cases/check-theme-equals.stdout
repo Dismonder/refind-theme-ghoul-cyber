@@ -1,0 +1,21 @@
+theme: night-city   resolution: 1920x1080   icons: 384/120 px
+banner themes/ghoul-cyber/background.png
+banner_scale fillscreen
+
+selection_big themes/ghoul-cyber/selection_big.png
+selection_small themes/ghoul-cyber/selection_small.png
+
+big_icon_size 384
+small_icon_size 120
+
+icons_dir themes/ghoul-cyber/icons
+
+hideui label,hints,badges,arrows
+dont_scan_dirs EFI/refind,EFI/BOOT
+dont_scan_files refind_x64.efi,BOOTX64.EFI,bootx64.efi
+dont_scan_firmware "Shell", "EFI Internal Shell"
+showtools firmware, reboot, shutdown, shell, memtest, about, bootorder, hidden_tags, fwupdate, install, mok_tool, gdisk, gptsync, netboot, apple_recovery, windows_recovery, csr_rotate
+
+resolution 1920 1080
+timeout 10
+configuration OK

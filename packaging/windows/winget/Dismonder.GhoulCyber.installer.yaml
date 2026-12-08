@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: Dismonder.GhoulCyber
+PackageVersion: 3.0.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: ghoul-cyber-v3.0.0-windows-x86_64\build_and_deploy_theme.exe
+    PortableCommandAlias: ghoul-cyber
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Dismonder/refind-theme-ghoul-cyber/releases/download/v3.0.0/ghoul-cyber-program-v3.0.0-windows-x86_64.zip
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.6.0

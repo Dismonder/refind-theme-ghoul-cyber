@@ -1,0 +1,25 @@
+[package]
+name = "bootmgr-efi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Ghoul Cyber UEFI boot manager (BOOTX64.EFI)"
+
+[[bin]]
+name = "bootmgr-efi"
+path = "src/main.rs"
+
+[dependencies]
+bootmgr-core = { path = "../core" }
+uefi = { version = "0.42", features = ["alloc", "global_allocator"] }
+log = { version = "0.4", default-features = false }
+zune-png = { version = "0.5", default-features = false }
+zune-core = { version = "0.5", default-features = false }
+
+[features]
+# Test-only build for `cargo xtask proof`: fails an allocation at start-up (never in the release image).
+panic-selftest = []
+
+[lints]
+workspace = true

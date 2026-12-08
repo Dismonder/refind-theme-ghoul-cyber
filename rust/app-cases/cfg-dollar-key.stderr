@@ -1,0 +1,2 @@
+warning: cfg.json: $comment: unknown option, ignored
+warning: cfg.json: hud.$int: unknown option, ignored

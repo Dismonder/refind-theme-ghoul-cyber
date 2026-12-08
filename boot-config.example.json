@@ -1,6 +1,7 @@
 {
   "version": 1,
   "theme": "night-city",
+  "boot_manager": "refind",
   "hud": {
     "hardware_lines": [
       "cpu",

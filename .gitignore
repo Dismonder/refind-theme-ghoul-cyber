@@ -32,8 +32,28 @@ render_*.py
 # personal Theme Studio / installer settings
 boot-config.json
 studio-settings.json
-release/
+/release/
 
 # Claude Code (local)
 .claude/settings.local.json
 .claude/memory/
+
+# Rust build output and the recorded references that are not shipped
+rust/target/
+rust/bootmgr/target/
+rust/render/reference/
+rust/pilkit/reference/*
+!rust/pilkit/reference/.gitignore
+
+# scratch folders of packaging/package.py and of the release workflow
+/out/
+/unpacked/
+/programs/
+/ghoul-app-case-*/
+
+# port working files that stay local
+/rust/HANDOFF.md
+/rust/build-cases/
+replay-report.md
+/rust/builder-rs/python/builder_rs/_native*
+/rust/app-cases/files/themes/

@@ -1,0 +1,15 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Builds the boot manager, assembles a test ESP and proves it in QEMU"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Builds the GPT test disk in pure Rust (no external tools, no mounting, no admin rights).
+gpt = { version = "4", default-features = false }
+fatfs = { version = "0.3", default-features = false, features = ["std", "alloc"] }

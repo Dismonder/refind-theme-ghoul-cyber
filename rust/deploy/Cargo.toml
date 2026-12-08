@@ -1,0 +1,20 @@
+[package]
+name = "deploy"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Rust port of the deployment half of build_and_deploy_theme.py"
+
+[dependencies]
+builder-core = { path = "../builder-core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+regex = "1"
+encoding_rs = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+tempfile = "3"

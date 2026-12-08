@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Dismonder.GhoulCyber
+PackageVersion: 3.0.0
+PackageLocale: en-US
+Publisher: Dismonder
+PublisherUrl: https://github.com/Dismonder
+PackageName: Ghoul Cyber
+PackageUrl: https://github.com/Dismonder/refind-theme-ghoul-cyber
+License: GCPL-1.0
+LicenseUrl: https://github.com/Dismonder/refind-theme-ghoul-cyber/blob/main/LICENSE
+ShortDescription: Ghoul Cyber theme builder and installer for the rEFInd boot manager.
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

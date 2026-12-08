@@ -1,0 +1,10 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - entries[0]: must be an object
+  - entries[1].label: 1-40 characters, no quotes or braces
+  - entries[1].card: one of cachyos, win_dev, win_game, windows, linux, arch, ubuntu, debian, fedora, mac, other
+  - entries[1].loader: EFI path like \EFI\Microsoft\Boot\bootmgfw.efi
+  - entries[1].volume: partition GUID or label (letters, digits, - _ .)
+  - entries[1].options: up to 200 characters, no quotes or braces
+  - entries[2].loader: EFI path like \EFI\Microsoft\Boot\bootmgfw.efi
+  - entries[3].label: 1-40 characters, no quotes or braces
+  - entries[3].options: up to 200 characters, no quotes or braces

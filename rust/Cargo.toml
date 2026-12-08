@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["app", "builder-core", "deploy", "render", "release", "pilkit"]
+# builder-rs is the PyO3 face of the same code, owned by `rust-anything` (build/diff/gate/refresh
+# regenerate its Cargo.toml and lib.rs), so it keeps its own target. bootmgr is the UEFI program.
+exclude = ["builder-rs", "bootmgr"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+# No `panic = "abort"`: app/src/units/builder.rs and builder/flow.rs turn a panic into the exit code
+# 101 (`catch_unwind`, `JoinHandle::join`), pyjson.rs and release/src/release.rs inspect panics of
+# worker threads. Aborting would end those runs with a crash instead.

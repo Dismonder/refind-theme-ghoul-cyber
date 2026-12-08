@@ -1,0 +1,455 @@
+# Open obligations of the original (rust-anything obligations --check, 2026-12-07)
+
+## export (259)
+- export:build_and_deploy_theme.py#AI_ICON_DIR 
+- export:build_and_deploy_theme.py#ARCH_EFI_FALLBACK 
+- export:build_and_deploy_theme.py#ARCH_PACKAGE_API 
+- export:build_and_deploy_theme.py#ARCH_PACKAGE_URL 
+- export:build_and_deploy_theme.py#ASSET_STEMS 
+- export:build_and_deploy_theme.py#BADGE_ICON_NAMES 
+- export:build_and_deploy_theme.py#BADGE_ICON_SIZE 
+- export:build_and_deploy_theme.py#BCD_GUID 
+- export:build_and_deploy_theme.py#BIG_ICON_SIZE 
+- export:build_and_deploy_theme.py#BITLOCKER_PAUSE_REBOOTS 
+- export:build_and_deploy_theme.py#BLUETOOTH_MODES 
+- export:build_and_deploy_theme.py#BLUETOOTH_SAFE_TIMEOUT 
+- export:build_and_deploy_theme.py#BOOT_LINE 
+- export:build_and_deploy_theme.py#BootEntry 
+- export:build_and_deploy_theme.py#BootEntry.bootnum 
+- export:build_and_deploy_theme.py#BootEntry.device 
+- export:build_and_deploy_theme.py#BootEntry.fs_label 
+- export:build_and_deploy_theme.py#BootEntry.label 
+- export:build_and_deploy_theme.py#BootEntry.loader_path 
+- export:build_and_deploy_theme.py#BootEntry.mount_points 
+- export:build_and_deploy_theme.py#BootEntry.part_label 
+- export:build_and_deploy_theme.py#BootEntry.partuuid 
+- export:build_and_deploy_theme.py#BootEntry.size 
+- export:build_and_deploy_theme.py#BootTarget 
+- export:build_and_deploy_theme.py#BootTarget.device 
+- export:build_and_deploy_theme.py#BootTarget.loader_path 
+- export:build_and_deploy_theme.py#BootTarget.mount_point 
+- export:build_and_deploy_theme.py#BootTarget.partuuid 
+- export:build_and_deploy_theme.py#BootTarget.role 
+- export:build_and_deploy_theme.py#BootTarget.source_icon 
+- export:build_and_deploy_theme.py#CARD_DIM 
+- export:build_and_deploy_theme.py#CARD_LABELS 
+- export:build_and_deploy_theme.py#CARD_RED 
+- export:build_and_deploy_theme.py#CARD_STEMS 
+- export:build_and_deploy_theme.py#CARD_WHITE 
+- export:build_and_deploy_theme.py#CJK_FONT_CANDIDATES 
+- export:build_and_deploy_theme.py#CardNumber 
+- export:build_and_deploy_theme.py#CardNumber.background 
+- export:build_and_deploy_theme.py#CardNumber.box 
+- export:build_and_deploy_theme.py#CardNumber.colour 
+- export:build_and_deploy_theme.py#CardNumber.glow 
+- export:build_and_deploy_theme.py#CardNumber.ink 
+- export:build_and_deploy_theme.py#CardNumber.stroke 
+- export:build_and_deploy_theme.py#DEFAULT_ACCENT 
+- export:build_and_deploy_theme.py#DEFAULT_CONFIG_NAME 
+- export:build_and_deploy_theme.py#DeploymentPlan 
+- export:build_and_deploy_theme.py#DeploymentPlan.invoking_gid 
+- export:build_and_deploy_theme.py#DeploymentPlan.invoking_uid 
+- export:build_and_deploy_theme.py#DeploymentPlan.refind_dir 
+- export:build_and_deploy_theme.py#DeploymentPlan.targets 
+- export:build_and_deploy_theme.py#DeploymentPlan.theme_source 
+- export:build_and_deploy_theme.py#DeploymentPlan.tools 
+- export:build_and_deploy_theme.py#EFI_GLOBAL 
+- export:build_and_deploy_theme.py#ENTRY_CARDS 
+- export:build_and_deploy_theme.py#ESP_GPT_TYPE 
+- export:build_and_deploy_theme.py#EXTRA_TOOLS 
+- export:build_and_deploy_theme.py#EXTRA_TOOL_ROOTS 
+- export:build_and_deploy_theme.py#FONT_CANDIDATES 
+- export:build_and_deploy_theme.py#FWBOOTMGR_GUID 
+- export:build_and_deploy_theme.py#FileTransaction.commit 
+- export:build_and_deploy_theme.py#FileTransaction.copy_file 
+- export:build_and_deploy_theme.py#FileTransaction.rollback 
+- export:build_and_deploy_theme.py#FileTransaction.write_bytes 
+- export:build_and_deploy_theme.py#GHOUL_HUD 
+- export:build_and_deploy_theme.py#HARDWARE_LINES 
+- export:build_and_deploy_theme.py#HardwareInfo 
+- export:build_and_deploy_theme.py#HardwareInfo.cpu 
+- export:build_and_deploy_theme.py#HardwareInfo.gpu 
+- export:build_and_deploy_theme.py#HardwareInfo.nvme 
+- export:build_and_deploy_theme.py#HardwareInfo.ram 
+- export:build_and_deploy_theme.py#HardwareInfo.secure_boot 
+- export:build_and_deploy_theme.py#HardwareInfo.uefi_version 
+- export:build_and_deploy_theme.py#HardwareOverrides 
+- export:build_and_deploy_theme.py#HardwareOverrides.cpu 
+- export:build_and_deploy_theme.py#HardwareOverrides.gpu 
+- export:build_and_deploy_theme.py#HardwareOverrides.nvme 
+- export:build_and_deploy_theme.py#HardwareOverrides.ram 
+- export:build_and_deploy_theme.py#HardwareOverrides.secure_boot 
+- export:build_and_deploy_theme.py#HardwareOverrides.uefi_version 
+- export:build_and_deploy_theme.py#IMAGE_SIZES 
+- export:build_and_deploy_theme.py#IMAGE_SUFFIXES 
+- export:build_and_deploy_theme.py#Image 
+- export:build_and_deploy_theme.py#ImageChops 
+- export:build_and_deploy_theme.py#ImageDraw 
+- export:build_and_deploy_theme.py#ImageEnhance 
+- export:build_and_deploy_theme.py#ImageFilter 
+- export:build_and_deploy_theme.py#ImageFont 
+- export:build_and_deploy_theme.py#ImageOps 
+- export:build_and_deploy_theme.py#InputDevices 
+- export:build_and_deploy_theme.py#InputDevices.bluetooth 
+- export:build_and_deploy_theme.py#InputDevices.wired_keyboard 
+- export:build_and_deploy_theme.py#LINUX_PACKAGE_MANAGERS 
+- export:build_and_deploy_theme.py#MANAGED_BEGIN 
+- export:build_and_deploy_theme.py#MANAGED_END 
+- export:build_and_deploy_theme.py#MANAGED_INCLUDE 
+- export:build_and_deploy_theme.py#MAX_CONFIG_BYTES 
+- export:build_and_deploy_theme.py#MIN_PILLOW 
+- export:build_and_deploy_theme.py#MIN_PYTHON 
+- export:build_and_deploy_theme.py#NAV_ENTER 
+- export:build_and_deploy_theme.py#NAV_LEFT 
+- export:build_and_deploy_theme.py#NAV_RIGHT 
+- export:build_and_deploy_theme.py#NUMBERED_CARDS 
+- export:build_and_deploy_theme.py#OPTIONAL_ASSET_STEMS 
+- export:build_and_deploy_theme.py#OPTION_BY_KEY 
+- export:build_and_deploy_theme.py#OPTION_SPECS 
+- export:build_and_deploy_theme.py#OS_ICON_NAMES 
+- export:build_and_deploy_theme.py#OWNED_RELATIVE_PATHS 
+- export:build_and_deploy_theme.py#OptionSpec 
+- export:build_and_deploy_theme.py#OptionSpec.choices 
+- export:build_and_deploy_theme.py#OptionSpec.default 
+- export:build_and_deploy_theme.py#OptionSpec.group 
+- export:build_and_deploy_theme.py#OptionSpec.help 
+- export:build_and_deploy_theme.py#OptionSpec.key 
+- export:build_and_deploy_theme.py#OptionSpec.kind 
+- export:build_and_deploy_theme.py#OptionSpec.label 
+- export:build_and_deploy_theme.py#OptionSpec.max_len 
+- export:build_and_deploy_theme.py#OptionSpec.maximum 
+- export:build_and_deploy_theme.py#OptionSpec.minimum 
+- export:build_and_deploy_theme.py#PACMAN_PACKAGES 
+- export:build_and_deploy_theme.py#PILLOW_LOADED_OLD 
+- export:build_and_deploy_theme.py#PILLOW_RERUN_ENV 
+- export:build_and_deploy_theme.py#PIL_IMPORT_ERROR 
+- export:build_and_deploy_theme.py#PREFERRED_FONT 
+- export:build_and_deploy_theme.py#PREVIEW_ALWAYS_TOOLS 
+- export:build_and_deploy_theme.py#PREVIEW_TOOL_ART 
+- export:build_and_deploy_theme.py#PREVIEW_TOOL_ICONS 
+- export:build_and_deploy_theme.py#PackageManager 
+- export:build_and_deploy_theme.py#PackageManager.install 
+- export:build_and_deploy_theme.py#PackageManager.names 
+- export:build_and_deploy_theme.py#PackageManager.refresh 
+- export:build_and_deploy_theme.py#PillowRerun 
+- export:build_and_deploy_theme.py#REFIND_DOWNLOAD 
+- export:build_and_deploy_theme.py#REFIND_HIDEUI 
+- export:build_and_deploy_theme.py#REFIND_MARKER 
+- export:build_and_deploy_theme.py#REFIND_SCANFOR 
+- export:build_and_deploy_theme.py#REFIND_TOOLS 
+- export:build_and_deploy_theme.py#REFIND_VERSION 
+- export:build_and_deploy_theme.py#REFIND_ZIP_MAX_BYTES 
+- export:build_and_deploy_theme.py#REFIND_ZIP_SHA256 
+- export:build_and_deploy_theme.py#REFIND_ZIP_URLS 
+- export:build_and_deploy_theme.py#RESAMPLE_BICUBIC 
+- export:build_and_deploy_theme.py#RESAMPLE_BILINEAR 
+- export:build_and_deploy_theme.py#RESAMPLE_BOX 
+- export:build_and_deploy_theme.py#RESAMPLE_LANCZOS 
+- export:build_and_deploy_theme.py#RefindUnreadableError 
+- export:build_and_deploy_theme.py#Resolution 
+- export:build_and_deploy_theme.py#Resolution.height 
+- export:build_and_deploy_theme.py#Resolution.width 
+- export:build_and_deploy_theme.py#SELECTION_BIG_SIZE 
+- export:build_and_deploy_theme.py#SELECTION_SCALE 
+- export:build_and_deploy_theme.py#SELECTION_SMALL_SIZE 
+- export:build_and_deploy_theme.py#SKINS_DIR 
+- export:build_and_deploy_theme.py#SKIN_ART_SCALE 
+- export:build_and_deploy_theme.py#SMALL_ICON_SIZE 
+- export:build_and_deploy_theme.py#Skin 
+- export:build_and_deploy_theme.py#Skin.accent 
+- export:build_and_deploy_theme.py#Skin.art 
+- export:build_and_deploy_theme.py#Skin.art_brightness 
+- export:build_and_deploy_theme.py#Skin.kanji 
+- export:build_and_deploy_theme.py#Skin.name 
+- export:build_and_deploy_theme.py#Skin.tagline 
+- export:build_and_deploy_theme.py#Skin.title 
+- export:build_and_deploy_theme.py#THEME_NAME 
+- export:build_and_deploy_theme.py#TILE_XSPACING 
+- export:build_and_deploy_theme.py#TOOL_CARD_FILL 
+- export:build_and_deploy_theme.py#TOOL_FRAME 
+- export:build_and_deploy_theme.py#TOOL_FRAME_COLOR 
+- export:build_and_deploy_theme.py#TOOL_ICON_NAMES 
+- export:build_and_deploy_theme.py#ThemeBuild 
+- export:build_and_deploy_theme.py#ThemeBuild.files 
+- export:build_and_deploy_theme.py#ThemeBuild.output_dir 
+- export:build_and_deploy_theme.py#ThemeBuild.resolution 
+- export:build_and_deploy_theme.py#ThemeError 
+- export:build_and_deploy_theme.py#WINDOWS_BITLOCKER_PAUSE 
+- export:build_and_deploy_theme.py#WINDOWS_CIM_SCRIPT 
+- export:build_and_deploy_theme.py#WINDOWS_ESP_SCRIPT 
+- export:build_and_deploy_theme.py#WINDOWS_INPUT_SCRIPT 
+- export:build_and_deploy_theme.py#apply_card_number 
+- export:build_and_deploy_theme.py#apply_deployment 
+- export:build_and_deploy_theme.py#assign_boot_roles 
+- export:build_and_deploy_theme.py#bootstrap_linux_dependencies 
+- export:build_and_deploy_theme.py#build_theme 
+- export:build_and_deploy_theme.py#card_number_for 
+- export:build_and_deploy_theme.py#card_numbers 
+- export:build_and_deploy_theme.py#collect_linux_files 
+- export:build_and_deploy_theme.py#collect_linux_outputs 
+- export:build_and_deploy_theme.py#configure_geometry 
+- export:build_and_deploy_theme.py#copy_owned_theme 
+- export:build_and_deploy_theme.py#create_parser 
+- export:build_and_deploy_theme.py#crop_square 
+- export:build_and_deploy_theme.py#deployment_plan_from_json 
+- export:build_and_deploy_theme.py#detect_card_number 
+- export:build_and_deploy_theme.py#detect_hardware 
+- export:build_and_deploy_theme.py#detect_input_devices 
+- export:build_and_deploy_theme.py#detect_screen_resolution 
+- export:build_and_deploy_theme.py#detect_systems 
+- export:build_and_deploy_theme.py#discover_assets 
+- export:build_and_deploy_theme.py#elevation_script 
+- export:build_and_deploy_theme.py#ensure_refind_boot_entry 
+- export:build_and_deploy_theme.py#ensure_volume_mounted 
+- export:build_and_deploy_theme.py#entry_on_other_partition 
+- export:build_and_deploy_theme.py#fetch_refind_zip 
+- export:build_and_deploy_theme.py#find_cachyos_kernel 
+- export:build_and_deploy_theme.py#find_cjk_font 
+- export:build_and_deploy_theme.py#find_font 
+- export:build_and_deploy_theme.py#find_refind_dir 
+- export:build_and_deploy_theme.py#install_packages 
+- export:build_and_deploy_theme.py#install_refind 
+- export:build_and_deploy_theme.py#install_refind_windows 
+- export:build_and_deploy_theme.py#install_theme_windows 
+- export:build_and_deploy_theme.py#is_monospace_font_available 
+- export:build_and_deploy_theme.py#is_uefi_boot 
+- export:build_and_deploy_theme.py#linux_package_manager 
+- export:build_and_deploy_theme.py#list_skins 
+- export:build_and_deploy_theme.py#list_windows_esps 
+- export:build_and_deploy_theme.py#load_ai_icon 
+- export:build_and_deploy_theme.py#load_options 
+- export:build_and_deploy_theme.py#load_skin 
+- export:build_and_deploy_theme.py#main 
+- export:build_and_deploy_theme.py#meaningful_bbox 
+- export:build_and_deploy_theme.py#missing_linux_dependencies 
+- export:build_and_deploy_theme.py#mounted_windows_esps 
+- export:build_and_deploy_theme.py#open_rgba 
+- export:build_and_deploy_theme.py#pause_bitlocker 
+- export:build_and_deploy_theme.py#plan_extra_tools 
+- export:build_and_deploy_theme.py#publish_owned_theme 
+- export:build_and_deploy_theme.py#read_json_file 
+- export:build_and_deploy_theme.py#recolor_accent 
+- export:build_and_deploy_theme.py#refind_files_from_zip 
+- export:build_and_deploy_theme.py#remove_refind_windows 
+- export:build_and_deploy_theme.py#render_background 
+- export:build_and_deploy_theme.py#render_cyber_card 
+- export:build_and_deploy_theme.py#render_cyber_icon 
+- export:build_and_deploy_theme.py#render_cyber_selection_frame 
+- export:build_and_deploy_theme.py#render_preview 
+- export:build_and_deploy_theme.py#render_reboot_icon 
+- export:build_and_deploy_theme.py#resize_asset 
+- export:build_and_deploy_theme.py#resolve_build_settings 
+- export:build_and_deploy_theme.py#run_command 
+- export:build_and_deploy_theme.py#run_linux_deploy 
+- export:build_and_deploy_theme.py#run_windows_install 
+- export:build_and_deploy_theme.py#run_windows_remove 
+- export:build_and_deploy_theme.py#save_options 
+- export:build_and_deploy_theme.py#secure_boot_enabled 
+- export:build_and_deploy_theme.py#sha256_file 
+- export:build_and_deploy_theme.py#tool_card 
+- export:build_and_deploy_theme.py#validate_theme 
+- export:build_and_deploy_theme.py#windows_efi_arch 
+- export:build_and_deploy_theme.py#windows_firmware_is_uefi 
+- export:build_and_deploy_theme.py#windows_native_machine 
+- export:build_and_deploy_theme.py#windows_secure_boot_enabled 
+- export:tools/make_release.py#INSTALL_TXT 
+- export:tools/make_release.py#REPO 
+- export:tools/make_release.py#RESOLUTIONS 
+- export:tools/make_release.py#build_package 
+- export:tools/make_release.py#git_version 
+- export:tools/make_release.py#load_builder 
+- export:tools/make_release.py#main 
+- export:tools/make_release.py#source_archive 
+
+## flag (34)
+- flag:build_and_deploy_theme.py#--_apply-plan 
+- flag:build_and_deploy_theme.py#--_log 
+- flag:build_and_deploy_theme.py#--_windows-install 
+- flag:build_and_deploy_theme.py#--_windows-remove 
+- flag:build_and_deploy_theme.py#--bluetooth 
+- flag:build_and_deploy_theme.py#--build-only 
+- flag:build_and_deploy_theme.py#--check-config 
+- flag:build_and_deploy_theme.py#--config 
+- flag:build_and_deploy_theme.py#--cpu 
+- flag:build_and_deploy_theme.py#--dry-run 
+- flag:build_and_deploy_theme.py#--font 
+- flag:build_and_deploy_theme.py#--gpu 
+- flag:build_and_deploy_theme.py#--install 
+- flag:build_and_deploy_theme.py#--install-refind 
+- flag:build_and_deploy_theme.py#--list-themes 
+- flag:build_and_deploy_theme.py#--no-config 
+- flag:build_and_deploy_theme.py#--non-interactive 
+- flag:build_and_deploy_theme.py#--nvme 
+- flag:build_and_deploy_theme.py#--output-dir 
+- flag:build_and_deploy_theme.py#--ram 
+- flag:build_and_deploy_theme.py#--refind-dir 
+- flag:build_and_deploy_theme.py#--refind-zip 
+- flag:build_and_deploy_theme.py#--remove-refind 
+- flag:build_and_deploy_theme.py#--resolution 
+- flag:build_and_deploy_theme.py#--secure-boot 
+- flag:build_and_deploy_theme.py#--source-dir 
+- flag:build_and_deploy_theme.py#--theme 
+- flag:build_and_deploy_theme.py#--uefi-version 
+- flag:tools/make_release.py#--jobs 
+- flag:tools/make_release.py#--no-prebuilt 
+- flag:tools/make_release.py#--out 
+- flag:tools/make_release.py#--resolutions 
+- flag:tools/make_release.py#--themes 
+- flag:tools/make_release.py#--version 
+
+## env (9)
+- env:GHOUL_LANG 
+- env:PATH 
+- env:PATHEXT 
+- env:SUDO_ASKPASS 
+- env:SystemRoot 
+- env:TEMP 
+- env:TMP 
+- env:TMPDIR 
+- env:WINDIR 
+
+## error (144)
+- error:build_and_deploy_theme.py#(module):raise SystemExit(main()) 
+- error:build_and_deploy_theme.py#FileTransaction._capture:raise ThemeError(f"deployment target is not a file: {target} 
+- error:build_and_deploy_theme.py#FileTransaction.copy_file:raise ThemeError(f"deployment source is not a file: {source} 
+- error:build_and_deploy_theme.py#FileTransaction.rollback:raise ThemeError("rollback was incomplete: " + "; ".join(err 
+- error:build_and_deploy_theme.py#_bcdedit:raise ThemeError(f"bcdedit {' '.join(args)} failed: {detail  
+- error:build_and_deploy_theme.py#_bcdedit:raise ThemeError(f"cannot run bcdedit: {exc}") from exc 
+- error:build_and_deploy_theme.py#_check_extra_tool:raise ThemeError( f"extra tool must be an .efi file from a s 
+- error:build_and_deploy_theme.py#_check_extra_tool:raise ThemeError(f"unsafe extra tool in plan: {source!r} ->  
+- error:build_and_deploy_theme.py#_choose_dev_interactively:raise ThemeError("interactive DEV selection needs a terminal 
+- error:build_and_deploy_theme.py#_draw_card_glyph:raise ThemeError(f"unknown card glyph: {glyph}") 
+- error:build_and_deploy_theme.py#_efi_host_path:raise ThemeError(f"EFI path escapes mounted volume: {efi_pat 
+- error:build_and_deploy_theme.py#_efi_host_path:raise ThemeError(f"unsafe EFI volume path: {efi_path!r}") 
+- error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( "no monospace font found (Cascadia Mono, C 
+- error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( "ttf-dejavu was installed but no usable mo 
+- error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( f"Pillow is missing or too old ({PIL_IMPOR 
+- error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( f"Pillow is still unusable after the autom 
+- error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( f"dry run: Pillow is missing or too old ({ 
+- error:build_and_deploy_theme.py#_extract_from_arch:raise ThemeError( f"cannot look up {package} in the Arch rep 
+- error:build_and_deploy_theme.py#_extract_from_arch:raise ThemeError(f"cannot download {filename}: {exc}") from  
+- error:build_and_deploy_theme.py#_extract_from_arch:raise ThemeError(f"unexpected Arch package file name: {filen 
+- error:build_and_deploy_theme.py#_load_theme_state:raise ThemeError(f"invalid theme state: {exc}") from exc 
+- error:build_and_deploy_theme.py#_open_child_log:raise OSError(f"{path} is a link, refusing to write through  
+- error:build_and_deploy_theme.py#_refind_marker_loader:raise ThemeError( f"unexpected loader in {refind_dir / REFIN 
+- error:build_and_deploy_theme.py#_refind_marker_loader:raise ThemeError(f"damaged {refind_dir / REFIND_MARKER}: {ex 
+- error:build_and_deploy_theme.py#_require_pillow:raise ThemeError( f'Pillow is required; install it with: "{s 
+- error:build_and_deploy_theme.py#_rerun_after_pillow_upgrade:raise PillowRerun(done.returncode) 
+- error:build_and_deploy_theme.py#_rerun_after_pillow_upgrade:raise ThemeError( f"Pillow was upgraded, but this command co 
+- error:build_and_deploy_theme.py#_rerun_after_pillow_upgrade:raise ThemeError("Pillow was upgraded; run this command agai 
+- error:build_and_deploy_theme.py#_run_elevated:raise ThemeError( "administrator rights were not granted (th 
+- error:build_and_deploy_theme.py#_run_elevated:raise ThemeError( f"the installer stopped with an error (cod 
+- error:build_and_deploy_theme.py#_run_required:raise ThemeError(f"cannot run {command[0]}: {exc}") from exc 
+- error:build_and_deploy_theme.py#_run_required:raise ThemeError(f"{command[0]} failed with exit {result.ret 
+- error:build_and_deploy_theme.py#_safe_child:raise ThemeError(f"path escapes managed root: {relative}") f 
+- error:build_and_deploy_theme.py#_validate_explicit_font:raise ThemeError(f"--font {font}: no such file") 
+- error:build_and_deploy_theme.py#_validate_source_icon:raise ThemeError(f"source icon does not exist: {resolved}") 
+- error:build_and_deploy_theme.py#_validate_source_icon:raise ThemeError(f"source icon escapes theme icons: {source_ 
+- error:build_and_deploy_theme.py#apply_deployment:raise ThemeError( f"deployment failed during {stage}: {exc}; 
+- error:build_and_deploy_theme.py#apply_deployment:raise ThemeError( f"loader for {target.role} does not exist: 
+- error:build_and_deploy_theme.py#apply_deployment:raise ThemeError("deployment contains an unknown boot role") 
+- error:build_and_deploy_theme.py#apply_deployment:raise ThemeError(f"deployment failed during {stage}: {exc}") 
+- error:build_and_deploy_theme.py#apply_deployment:raise ThemeError(f"deployment failed during {stage}: {exc}")~2 
+- error:build_and_deploy_theme.py#assign_boot_roles:raise ThemeError( "ambiguous Windows loaders: label an ESP D 
+- error:build_and_deploy_theme.py#assign_boot_roles:raise ThemeError("invalid DEV selection") 
+- error:build_and_deploy_theme.py#bootstrap_linux_dependencies:raise ThemeError( "missing: " + ", ".join(missing) + "; no s 
+- error:build_and_deploy_theme.py#bootstrap_linux_dependencies:raise ThemeError(f"{', '.join(unpackaged)} is not packaged f 
+- error:build_and_deploy_theme.py#call:raise OSError( detail[-1] if detail else f"{name} exited wit 
+- error:build_and_deploy_theme.py#call:raise OSError(f"cannot run {name}: {exc}") from exc 
+- error:build_and_deploy_theme.py#copy_owned_theme:raise ThemeError("theme destination escapes the rEFInd direc 
+- error:build_and_deploy_theme.py#deployment_plan_from_json:raise ThemeError("deployment plan contains an invalid PARTUU 
+- error:build_and_deploy_theme.py#deployment_plan_from_json:raise ThemeError("deployment plan must contain valid boot ro 
+- error:build_and_deploy_theme.py#deployment_plan_from_json:raise ThemeError(f"cannot validate deployment theme: {exc}") 
+- error:build_and_deploy_theme.py#deployment_plan_from_json:raise ThemeError(f"invalid privileged deployment plan: {exc} 
+- error:build_and_deploy_theme.py#deployment_plan_from_json:raise ThemeError(f"unsafe block device in plan: {target.devi 
+- error:build_and_deploy_theme.py#discover_assets:raise ThemeError(f"source directory does not exist: {source_ 
+- error:build_and_deploy_theme.py#discover_assets:raise ThemeError(f"{stem}: missing PNG/JPG/JPEG asset in {so 
+- error:build_and_deploy_theme.py#discover_assets:raise ThemeError(f"{stem}: multiple matching assets: {names} 
+- error:build_and_deploy_theme.py#ensure_refind_boot_entry:raise 
+- error:build_and_deploy_theme.py#ensure_refind_boot_entry:raise ThemeError( "Secure Boot is ON, so rEFInd (not signed  
+- error:build_and_deploy_theme.py#ensure_refind_boot_entry:raise ThemeError( f"bcdedit did not report the new boot entr 
+- error:build_and_deploy_theme.py#ensure_volume_mounted:raise ThemeError( f"cannot mount {target.device}: {(result.s 
+- error:build_and_deploy_theme.py#ensure_volume_mounted:raise ThemeError(f"unsafe block device: {target.device!r}") 
+- error:build_and_deploy_theme.py#ensure_volume_mounted:raise ThemeError(f"volume for {target.role} is not mounted:  
+- error:build_and_deploy_theme.py#fetch_refind_zip:raise ThemeError( "cannot download rEFInd - check the intern 
+- error:build_and_deploy_theme.py#fetch_refind_zip:raise ThemeError( f"{local} is not the official refind-bin-{ 
+- error:build_and_deploy_theme.py#fetch_refind_zip:raise ThemeError(f"cannot read {local}: {exc}") from exc 
+- error:build_and_deploy_theme.py#find_font:raise ThemeError( "no Unicode monospace TTF/OTF font found;  
+- error:build_and_deploy_theme.py#find_font:raise ThemeError( f"--font {explicit}: not a readable TrueTy 
+- error:build_and_deploy_theme.py#find_font:raise ThemeError(f"--font {explicit}: no such file") 
+- error:build_and_deploy_theme.py#find_refind_dir:raise RefindUnreadableError( "rEFInd installation was not fo 
+- error:build_and_deploy_theme.py#find_refind_dir:raise RefindUnreadableError( f"cannot read {resolved} (root- 
+- error:build_and_deploy_theme.py#find_refind_dir:raise ThemeError( "rEFInd installation was not found; mount  
+- error:build_and_deploy_theme.py#find_refind_dir:raise ThemeError( f"invalid rEFInd directory: {resolved}; ex 
+- error:build_and_deploy_theme.py#icon_path_for_loader:raise ThemeError(f"loader path is unsafe: {loader_path!r}") 
+- error:build_and_deploy_theme.py#icon_path_for_loader:raise ThemeError(f"loader path is unsafe: {loader_path!r}")~2 
+- error:build_and_deploy_theme.py#install_packages:raise ThemeError( "dependency installation failed " f"(exit  
+- error:build_and_deploy_theme.py#install_packages:raise ThemeError( f"pacman could not install {', '.join(pack 
+- error:build_and_deploy_theme.py#install_packages:raise ThemeError("no supported package manager found") 
+- error:build_and_deploy_theme.py#install_refind:raise ThemeError( "rEFInd is not installed and Secure Boot i 
+- error:build_and_deploy_theme.py#install_refind:raise ThemeError( "rEFInd is required. Run again and answer  
+- error:build_and_deploy_theme.py#install_refind:raise ThemeError( f"refind-install failed (exit {result.retu 
+- error:build_and_deploy_theme.py#install_refind:raise ThemeError(f"cannot run refind-install: {exc}") from e 
+- error:build_and_deploy_theme.py#install_refind_windows:raise 
+- error:build_and_deploy_theme.py#install_refind_windows:raise ThemeError( "Secure Boot is ON, so rEFInd (not signed  
+- error:build_and_deploy_theme.py#install_refind_windows:raise ThemeError( "this PC starts in legacy BIOS mode; rEFIn 
+- error:build_and_deploy_theme.py#install_refind_windows:raise ThemeError( f"the EFI partition has {free // 1_000_000 
+- error:build_and_deploy_theme.py#install_refind_windows:raise ThemeError( f"{target} exists but holds no working rEF 
+- error:build_and_deploy_theme.py#install_refind_windows:raise ThemeError("no EFI system partition was found on this  
+- error:build_and_deploy_theme.py#install_theme_windows:raise 
+- error:build_and_deploy_theme.py#list_windows_esps:raise ThemeError( f"cannot list EFI partitions: {(result.std 
+- error:build_and_deploy_theme.py#load_options:raise ThemeError(f"invalid configuration {path}:\n - " + "\n 
+- error:build_and_deploy_theme.py#load_skin:raise ThemeError(f"unknown theme '{name}'; available: {avail 
+- error:build_and_deploy_theme.py#load_skin:raise ThemeError(f"{config_path}: must be a JSON object") 
+- error:build_and_deploy_theme.py#load_skin:raise ThemeError(f"{name}: missing art.png/art.jpg in {folde 
+- error:build_and_deploy_theme.py#meaningful_bbox:raise ThemeError("asset has no visible content after alpha c 
+- error:build_and_deploy_theme.py#mounted_windows_esps:raise ThemeError("changing the EFI partition needs administr 
+- error:build_and_deploy_theme.py#mounted_windows_esps:raise ThemeError("no free drive letter to open the EFI parti 
+- error:build_and_deploy_theme.py#open_rgba:raise ThemeError(f"cannot open image {path}: {exc}") from ex 
+- error:build_and_deploy_theme.py#parse_efibootmgr:raise ThemeError( "efibootmgr did not expose any GPT file-lo 
+- error:build_and_deploy_theme.py#parse_hex_color:raise ThemeError(f"invalid color (expected #RRGGBB): {value} 
+- error:build_and_deploy_theme.py#parse_lsblk:raise ThemeError(f"invalid lsblk JSON: {exc}") from exc 
+- error:build_and_deploy_theme.py#parse_windows_cim:raise ThemeError(f"invalid Windows hardware JSON: {exc}") fr 
+- error:build_and_deploy_theme.py#pause_bitlocker:raise ThemeError( "could not pause BitLocker, so the boot ch 
+- error:build_and_deploy_theme.py#publish_owned_theme:raise ThemeError(f"staging file is missing: {source}") 
+- error:build_and_deploy_theme.py#read_json_file:raise ThemeError( f"{what} {path} is larger than {MAX_CONFIG 
+- error:build_and_deploy_theme.py#read_json_file:raise ThemeError(f"cannot read {what} {path}: {exc}") from e 
+- error:build_and_deploy_theme.py#read_json_file:raise ThemeError(f"{what} not found: {path}") from exc 
+- error:build_and_deploy_theme.py#read_json_file:raise ThemeError(f"{what} {path} is nested too deeply") from 
+- error:build_and_deploy_theme.py#read_json_file:raise ThemeError(f"{what} {path} is not UTF-8 text") from ex 
+- error:build_and_deploy_theme.py#refind_files_from_zip:raise ThemeError(f"the rEFInd archive has no {binary} or ref 
+- error:build_and_deploy_theme.py#remove_refind_windows:raise ThemeError( "no rEFInd installed by this program was f 
+- error:build_and_deploy_theme.py#render_background:raise ThemeError(f"cannot open background {source}: {exc}")  
+- error:build_and_deploy_theme.py#run:raise ThemeError(f"cannot run {command[0]}: {exc}") from exc 
+- error:build_and_deploy_theme.py#run:raise ThemeError(f"cannot run {command[0]}: {exc}") from exc~2 
+- error:build_and_deploy_theme.py#run:raise ThemeError(f"{what} failed: {detail[-300:] or 'no outp 
+- error:build_and_deploy_theme.py#run_command:raise subprocess.CalledProcessError( result.returncode, list 
+- error:build_and_deploy_theme.py#run_linux_deploy:raise ThemeError( "dry run: " + ", ".join(missing) + " would 
+- error:build_and_deploy_theme.py#run_linux_deploy:raise ThemeError( "this PC was started in legacy BIOS (CSM)  
+- error:build_and_deploy_theme.py#run_linux_deploy:raise ThemeError( f"lsblk did not map {role} PARTUUID {entry 
+- error:build_and_deploy_theme.py#run_linux_deploy:raise ThemeError( f"privileged deployment failed with exit { 
+- error:build_and_deploy_theme.py#run_linux_deploy:raise ThemeError("deployment is supported only on Linux") 
+- error:build_and_deploy_theme.py#run_linux_deploy:raise failure 
+- error:build_and_deploy_theme.py#run_windows_remove:raise ThemeError( "--remove-refind is for Windows; on Linux  
+- error:build_and_deploy_theme.py#update_managed_config:raise ThemeError("refind.conf must be UTF-8") from exc 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError( f"must be a list of distinct items from: { 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError( f"must be a list with items from: {', '.jo 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError( f"must be between {spec.minimum:g} and {sp 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError( f"text up to {spec.max_len} characters, no 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError("must be a list of up to 16 entries") 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError("must be a number") 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError("must be true or false") 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError(f"must be one of {', '.join(spec.choices)}" 
+- error:build_and_deploy_theme.py#validate_options:raise ValueError(f"up to 4 lines of {spec.max_len} character 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError( f"generated image has wrong mode: {path}:  
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError( f"generated image has wrong size: {path}:  
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError("generated install-state.json has incompati 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated image has changed since the bui 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated image is invalid: {path}: {exc} 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated image is missing: {path}") 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated install-state.json is invalid:  
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated theme.conf is inconsistent: {co 
+- error:build_and_deploy_theme.py#validate_theme:raise ThemeError(f"generated theme.conf is missing: {config_ 
+- error:build_and_deploy_theme.py#windows_efi_arch:raise ThemeError(f"rEFInd has no version for this processor  
+- error:tools/make_release.py#(module):raise SystemExit(main()) 
+- error:tools/make_release.py#main:parser.error(f"unknown themes: {', '.join(unknown)}") 

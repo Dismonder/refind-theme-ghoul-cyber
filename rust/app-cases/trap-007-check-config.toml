@@ -1,0 +1,5 @@
+bin.name = "build_and_deploy_theme"
+args = ["--check-config", "--config", "missing-input.txt", "--bluetooth", "off"]
+status.code = 2
+fs.sandbox = true
+fs.base = "trap-007-check-config.in"

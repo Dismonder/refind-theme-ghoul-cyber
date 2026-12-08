@@ -1,0 +1,25 @@
+[package]
+name = "make_release"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "tools/make_release.py in Rust: the release assets of Ghoul Cyber, built by the Rust builder (rust/render)"
+
+[[bin]]
+name = "make_release"
+path = "src/main.rs"
+
+[dependencies]
+render = { path = "../render" }
+builder-core = { path = "../builder-core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tempfile = "3"
+
+[dev-dependencies]
+png = "0.18"
+regex-lite = "0.1"
+
+[lints.rust]
+unsafe_code = "forbid"

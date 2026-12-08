@@ -1,0 +1,30 @@
+{
+    "version": "3.0.0",
+    "description": "Ghoul Cyber theme builder and installer for the rEFInd boot manager",
+    "homepage": "https://github.com/Dismonder/refind-theme-ghoul-cyber",
+    "license": {
+        "identifier": "Proprietary",
+        "url": "https://github.com/Dismonder/refind-theme-ghoul-cyber/blob/main/LICENSE"
+    },
+    "url": "https://github.com/Dismonder/refind-theme-ghoul-cyber/releases/download/v3.0.0/ghoul-cyber-program-v3.0.0-windows-x86_64.zip",
+    "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "extract_dir": "ghoul-cyber-v3.0.0-windows-x86_64",
+    "bin": [
+        [
+            "build_and_deploy_theme.exe",
+            "ghoul-cyber"
+        ]
+    ],
+    "notes": "Template, not published: replace the hash with the value in SHA256SUMS.txt of the release. Install with: scoop install <raw URL of this file>",
+    "checkver": {
+        "github": "https://github.com/Dismonder/refind-theme-ghoul-cyber"
+    },
+    "autoupdate": {
+        "url": "https://github.com/Dismonder/refind-theme-ghoul-cyber/releases/download/v$version/ghoul-cyber-program-v$version-windows-x86_64.zip",
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt",
+            "regex": "$sha256\\s+$basename"
+        },
+        "extract_dir": "ghoul-cyber-v$version-windows-x86_64"
+    }
+}

@@ -1,0 +1,32 @@
+# Maintainer: Dismonder
+# AUR template for the prebuilt program archive of a release. Not published and not run yet:
+# after a release exists, put the version below, run `updpkgsums`, then `makepkg -si` (or push to the AUR).
+pkgname=ghoul-cyber-bin
+pkgver=3.0.0
+pkgrel=1
+pkgdesc='Ghoul Cyber theme builder and installer for the rEFInd boot manager (prebuilt)'
+arch=('x86_64')
+url='https://github.com/Dismonder/refind-theme-ghoul-cyber'
+license=('custom:GCPL-1.0')
+depends=('glibc')
+provides=('ghoul-cyber')
+conflicts=('ghoul-cyber')
+options=('!strip')
+source=("ghoul-cyber-program-v${pkgver}-linux-x86_64.tar.gz::${url}/releases/download/v${pkgver}/ghoul-cyber-program-v${pkgver}-linux-x86_64.tar.gz"
+        "ghoul-cyber::https://raw.githubusercontent.com/Dismonder/refind-theme-ghoul-cyber/v${pkgver}/packaging/linux/ghoul-cyber")
+# NOT FILLED IN: makepkg fails on these placeholders until they are replaced with the real hashes, in the order
+# of `source` (the program archive, then the launcher). `python packaging/package.py all` and `... sums --dir
+# <release folder>` print the line to paste; or run `updpkgsums`. The program archive is also in SHA256SUMS.txt.
+sha256sums=('FILL_IN_SHA256_OF_THE_PROGRAM_ARCHIVE' 'FILL_IN_SHA256_OF_packaging-linux-ghoul-cyber')
+noextract=("ghoul-cyber-program-v${pkgver}-linux-x86_64.tar.gz")
+
+package() {
+    install -d "$pkgdir/usr/lib/ghoul-cyber" "$pkgdir/usr/share/doc/$pkgname"
+    tar -xzf "$srcdir/ghoul-cyber-program-v${pkgver}-linux-x86_64.tar.gz" \
+        -C "$pkgdir/usr/lib/ghoul-cyber" --strip-components=1 --no-same-owner
+    rm "$pkgdir/usr/lib/ghoul-cyber/install-linux.sh"
+    install -Dm755 "$srcdir/ghoul-cyber" "$pkgdir/usr/bin/ghoul-cyber"
+    mv "$pkgdir/usr/lib/ghoul-cyber/README.md" "$pkgdir/usr/lib/ghoul-cyber/README.pl.md" "$pkgdir/usr/share/doc/$pkgname/"
+    install -Dm644 "$pkgdir/usr/lib/ghoul-cyber/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    rm "$pkgdir/usr/lib/ghoul-cyber/LICENSE"
+}

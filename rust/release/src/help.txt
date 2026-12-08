@@ -1,0 +1,28 @@
+usage: make_release.py [-h] [--version VERSION] [--out OUT]
+                       [--themes [THEMES ...]]
+                       [--resolutions [{4k,1440p,1080p} ...]] [--jobs JOBS]
+                       [--no-prebuilt]
+
+Build every release asset of Ghoul Cyber into release/<version>/.
+
+    python3 tools/make_release.py --version v2.0.0
+
+Produces:
+  refind-theme-ghoul-cyber-<version>.zip   installer + all themes (git archive)
+  ghoul-cyber-<version>-<theme>-<res>.zip  ready-made theme for manual install, one per theme
+                                           and resolution (4k, 1440p, 1080p)
+  SHA256SUMS.txt
+
+Ready-made packages are built for nobody's PC in particular: no hardware rows on
+the background and the default tile numbering. The installer builds the personal
+version (your hardware, your systems, your settings) on the target machine.
+
+options:
+  -h, --help            show this help message and exit
+  --version VERSION     release version, e.g. v2.0.0 (default: git describe)
+  --out OUT
+  --themes [THEMES ...]
+                        default: every theme
+  --resolutions [{4k,1440p,1080p} ...]
+  --jobs JOBS
+  --no-prebuilt         only the source archive

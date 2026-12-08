@@ -1,0 +1,4 @@
+bin.name = "build_and_deploy_theme"
+args = ["--list-themes", "--check-config"]
+status.code = 0
+fs.sandbox = true

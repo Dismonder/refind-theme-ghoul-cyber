@@ -96,10 +96,22 @@ class WindowsLauncherStaticTests(unittest.TestCase):
 
     def test_forwards_arguments_on_one_plain_line_by_absolute_path(self):
         lines = [ln for ln in self.code if "%*" in ln]
-        self.assertEqual(len(lines), 1, lines)
+        # one line for the Rust program next to the launcher, one for the Python script
+        self.assertEqual(len(lines), 2, lines)
         # not indented: "%*" inside a ( ) block breaks on a ")" in an argument
-        self.assertTrue(lines[0].startswith("%PY%"), lines[0])
-        self.assertIn('"%~dp0build_and_deploy_theme.py"', lines[0])
+        exe = [ln for ln in lines if ln.startswith('"%~dp0build_and_deploy_theme.exe"')]
+        py = [ln for ln in lines if ln.startswith("%PY%")]
+        self.assertEqual((len(exe), len(py)), (1, 1), lines)
+        self.assertIn('"%~dp0build_and_deploy_theme.py"', py[0])
+        for line in lines:
+            self.assertIn("--install %*", line)
+
+    def test_the_program_next_to_the_launcher_is_looked_for_before_python(self):
+        text = self.text
+        exe_check = text.index('if exist "%~dp0build_and_deploy_theme.exe"')
+        self.assertLess(exe_check, text.index("call :find_python"))
+        # the data folder is required for both programs
+        self.assertLess(text.index('if not exist "%~dp0themes\\"'), exe_check)
 
     def test_does_not_change_directory_or_code_page(self):
         joined = "\n".join(self.code).lower()
@@ -300,6 +312,73 @@ class WindowsLauncherRunTests(HermeticLauncher, unittest.TestCase):
             result.stdout,
         )
 
+    def make_exe_launcher(self, folder: str = "program dir", *, with_script=False, themes=True) -> Path:
+        """A release-archive layout: the launcher next to build_and_deploy_theme.exe.
+
+        The program is a copy of cmd.exe: started with the launcher's arguments it opens a prompt
+        that reads the commands in stdin, so a test can print `%cmdcmdline%` (the arguments it got)
+        and choose its exit code.
+        """
+        directory = self.tmp / folder
+        directory.mkdir(parents=True)
+        if themes:
+            (directory / "themes").mkdir()
+        if with_script:
+            (directory / "build_and_deploy_theme.py").write_text(STUB_BUILDER, encoding="ascii")
+        shutil.copyfile(CMD_EXE, directory / "build_and_deploy_theme.exe")
+        text = CMD.read_bytes().decode("ascii")
+        copy = directory / "install-windows.cmd"
+        copy.write_bytes(text.replace("&& pause", f"&& echo {PAUSED}").encode("ascii"))
+        return copy
+
+    EXE_SCRIPT = "echo EXE-ARGS %cmdcmdline%\r\necho EXE-CWD %cd%\r\nexit 5\r\n"
+
+    def run_exe_launcher(self, launcher: Path, env, *arguments: str):
+        command = self.cmd_c(launcher, *arguments)
+        return self.run_line(command, env, stdin_text=self.EXE_SCRIPT)
+
+    def test_adjacent_program_runs_without_any_python(self):
+        launcher = self.make_exe_launcher()
+        broken = self.tmp / "broken"
+        self.failing_exes(broken, "py.exe", "python.exe")  # nothing usable on the PATH
+        result = self.run_exe_launcher(
+            launcher, self.env(broken), "--config", "rel dir/my config.json", "--theme", "a&b"
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 5, output)  # the program's exit code
+        self.assertIn(  # cmd prints the program path and the arguments with two spaces between
+            'build_and_deploy_theme.exe" --install "--config" "rel dir/my config.json" "--theme" "a&b"',
+            output.replace('.exe"  --install', '.exe" --install'),
+        )
+        self.assertIn("EXE-CWD " + str(self.work), output)  # the folder the caller typed in
+        self.assertIn("Something went wrong - read the message above", output)
+        for absent in ("Python 3 is not installed", "winget", "python.org"):
+            self.assertNotIn(absent, output)
+
+    def test_adjacent_program_wins_over_a_working_python_and_the_script(self):
+        launcher = self.make_exe_launcher(with_script=True)
+        good = self.junction_to_python(self.tmp / "on path")
+        result = self.run_exe_launcher(launcher, self.env(good.parent))
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 5, output)
+        self.assertIn("EXE-ARGS", output)
+        self.assertNotIn("BUILDER-RAN", output)
+
+    def test_adjacent_program_without_the_data_folder_asks_to_unpack(self):
+        launcher = self.make_exe_launcher(themes=False)
+        result = self.run_exe_launcher(launcher, self.env())
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, output)
+        self.assertIn("Unpack the whole ZIP", output)
+        self.assertNotIn("EXE-ARGS", output)
+
+    def test_exe_launcher_pauses_only_after_a_double_click(self):
+        launcher = self.make_exe_launcher("Jan & (Ola) !x 100%")
+        command = f'{CMD_EXE} /c ""{launcher}" "'
+        result = self.run_line(command, self.env(), stdin_text=self.EXE_SCRIPT)
+        self.assertIn("EXE-ARGS", result.stdout)
+        self.assertIn(PAUSED, result.stdout)
+
     def test_real_builder_end_to_end_with_a_controlled_path(self):
         good = self.junction_to_python(self.tmp / "on path")
         (self.work / "my config.json").write_text("{}", encoding="utf-8")
@@ -388,6 +467,12 @@ exit 7
 """
 
 
+FAKE_PROGRAM = """#!/bin/sh
+{ pwd; for a in "$@"; do printf '%s\\n' "$a"; done; } > "$FAKE_OUT"
+exit 9
+"""
+
+
 @unittest.skipIf(POSIX_SH is None, "install-linux.sh needs a POSIX sh")
 class LinuxLauncherRunTests(unittest.TestCase):
     def setUp(self):
@@ -469,6 +554,56 @@ class LinuxLauncherRunTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Python 3.9+ is missing", result.stdout)
         self.assertFalse(self.out.exists())
+
+    def fake_program(self, mode: int = 0o755) -> Path:
+        """build_and_deploy_theme next to the launcher: the Rust program of a release archive."""
+        program = self.repo / "build_and_deploy_theme"
+        program.write_text(FAKE_PROGRAM, encoding="utf-8")
+        program.chmod(mode)
+        return program
+
+    def test_adjacent_program_wins_over_python_and_keeps_the_callers_directory(self):
+        self.fake("python3")
+        self.fake_program()
+        result = self.run_launcher("--theme", "night city", "--config", "rel/my config.json")
+        self.assertEqual(result.returncode, 9, result.stderr)  # exec: the program's exit code
+        cwd, *forwarded = self.recorded()
+        self.assertEqual(cwd, str(self.work))
+        self.assertEqual(forwarded, ["--theme", "night city", "--config", "rel/my config.json"])
+
+    def test_adjacent_program_needs_no_python(self):
+        self.fake_program()
+        tools = self.tmp / "tools"
+        tools.mkdir()
+        for tool in ("dirname", "readlink"):
+            found = shutil.which(tool)
+            if found:
+                (tools / tool).symlink_to(found)
+        result = self.run_launcher("--dry-run", path=str(tools))
+        self.assertEqual(result.returncode, 9, result.stderr)
+        self.assertEqual(self.recorded()[1:], ["--dry-run"])
+
+    def test_symlinked_launcher_finds_the_adjacent_program(self):
+        self.fake_program()
+        link_dir = self.tmp / "links"
+        link_dir.mkdir()
+        link = link_dir / "install-linux.sh"
+        try:
+            link.symlink_to(self.launcher)
+        except OSError:
+            self.skipTest("symlinks are not available")
+        result = self.run_launcher("--list-themes", launcher=link)
+        self.assertEqual(result.returncode, 9, result.stderr)
+        self.assertEqual(self.recorded()[1:], ["--list-themes"])
+
+    def test_program_without_the_executable_bit_says_what_to_do(self):
+        self.fake("python3")
+        self.fake_program(mode=0o644)
+        result = self.run_launcher("--dry-run")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("is not executable", result.stdout)
+        self.assertIn("chmod +x", result.stdout)
+        self.assertFalse(self.out.exists())  # neither the program nor Python ran
 
     def test_real_builder_resolves_relative_options_against_the_caller(self):
         (self.work / "my config.json").write_text("{}", encoding="utf-8")

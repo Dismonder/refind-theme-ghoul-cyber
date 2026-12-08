@@ -62,7 +62,7 @@ Pełny, prawnie wiążący tekst licencji w języku polskim i angielskim znajduj
   - Duże ikony systemowe 768×768 px (idealne na ekrany 4K / OLED).
   - Narzędzia funkcyjne 240×240 px, ramki wyboru 864×864 px / 270×270 px.
   - Obsługa rozdzielczości 1440p (2560×1440) oraz 1080p (1920×1080) i innych formatów 16:9.
-- **W pełni zautomatyzowany instalator (`build_and_deploy_theme.py`):**
+- **W pełni zautomatyzowany instalator (`build_and_deploy_theme`, program w Rust; skrypt w Pythonie `build_and_deploy_theme.py` robi to samo):**
   - **Linux (każda popularna dystrybucja):** Pełny automat — doinstalowuje brakujące pakiety menedżerem pakietów Twojej dystrybucji, sam instaluje rEFInd, jeśli go brakuje (po zapytaniu), mapuje wpisy UEFI NVRAM na właściwe karty rozruchowe (*Windows DEV*, *Windows Gaming*, *CachyOS* — każdą tylko jeśli ją masz; komputer z samym Linuksem też jest OK), instaluje assety do `/boot/efi/EFI/refind/themes/ghoul-cyber` i bezpiecznie aktualizuje `refind.conf` (z transakcyjnym backupem i rollbackiem).
   - **Windows:** z `--install` (albo jednym kliknięciem w Theme Studio) instaluje motyw — a gdy na komputerze nie ma rEFInd, najpierw sam go pobiera (sprawdzając sumę SHA-256), kopiuje na partycję EFI i dodaje do menu rozruchu przed Windowsem. Bez `--install` buduje gotową paczkę do katalogu `dist/ghoul-cyber`.
 - **Generator assetów z dynamiczną telemetrią:**
@@ -77,7 +77,7 @@ Pełny, prawnie wiążący tekst licencji w języku polskim i angielskim znajduj
 | :--- | :--- |
 | Firmware | Rozruch w trybie **UEFI** (nie Legacy BIOS / CSM) — sprawdzisz przez `ls /sys/firmware/efi/efivars` |
 | Linux | Każda dystrybucja z `pacman` (Arch, CachyOS, EndeavourOS, Manjaro), `apt` (Debian, Ubuntu, Mint, Pop!_OS), `dnf` (Fedora), `zypper` (openSUSE), `xbps` (Void) albo `apk` (Alpine) — brakujące pakiety instalują się same |
-| Python | **Python 3.9+** (Pillow 8.2+ doinstaluje się lub zaktualizuje sam; na Windowsie `install-windows.cmd` umie zainstalować też Pythona) |
+| Python | Niepotrzebny dla archiwów wydań (zawierają [program w Rust](#-program-w-rust)). Dla skryptu w Pythonie z pobranych źródeł: **Python 3.9+** (Pillow 8.2+ doinstaluje się lub zaktualizuje sam; na Windowsie `install-windows.cmd` umie zainstalować też Pythona) |
 | Bootloader | **rEFInd** — jeśli go nie ma, instalator zaproponuje, że zainstaluje go za Ciebie |
 
 ### Nie masz jeszcze rEFInd?
@@ -98,9 +98,11 @@ Instalator szuka rEFInd w `/boot/EFI/refind`, `/boot/efi/EFI/refind`, `/efi/EFI/
 
 ## 🚀 Szybki start (Quick Start)
 
-> 📦 **Gotowe wydania:** Gotowe, spakowane archiwa motywu (4K / 1440p / 1080p) i instalatora możesz również pobrać bezpośrednio z zakładki **[Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases)**.
+> 📦 **Gotowe wydania:** archiwa programu dla Windowsa i Linuksa (bez Pythona, zob. [Program w Rust](#-program-w-rust)), gotowe, spakowane archiwa motywu (4K / 1440p / 1080p) i instalatora możesz pobrać bezpośrednio z zakładki **[Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases)**.
 
 ### ⚡ Najprościej: gotowy instalator
+
+Pobierz archiwum programu dla swojego systemu z [Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases) (`ghoul-cyber-program-<wersja>-windows-x86_64.zip` albo `...-linux-x86_64.tar.gz`), rozpakuj je w całości i uruchom launcher zgodnie z opisem niżej: uruchamia program w Rust z archiwum i nie potrzebuje Pythona. Debian, Ubuntu i Mint mogą użyć paczki `.deb` (`sudo apt install ./ghoul-cyber_<wersja>_amd64.deb`, potem `ghoul-cyber --dry-run`).
 
 | System | Co uruchomić |
 | :--- | :--- |
@@ -108,6 +110,8 @@ Instalator szuka rEFInd w `/boot/EFI/refind`, `/boot/efi/EFI/refind`, `/efi/EFI/
 | **Linux** | To nie jest plik na dwuklik: otwórz terminal w rozpakowanym folderze i uruchom **`sh install-linux.sh`** (działa bez bitu wykonywalności; `./install-linux.sh` też, gdy plik jest wykonywalny). `sh install-linux.sh --dry-run` tylko pokaże, co by zrobił. Wymaga Pythona 3.9+; o hasło `sudo` zapyta przy zapisie na ESP. |
 
 Oba przekazują dodatkowe opcje dalej, np. `install-windows.cmd --theme night-city`; ścieżki względne w tych opcjach (`--config`, `--font`, ...) liczą się od folderu, w którym je wpisano. Na Windowsie komunikat „Restart the PC to see the new boot screen.” pojawia się dopiero po prawdziwej instalacji. Rozdzielczość ekranu, Pillow i czcionki wykrywają się albo instalują same (z `--dry-run` nic się nie instaluje).
+
+Kroki 1-4 poniżej używają skryptu w Pythonie z repozytorium. Z programem w Rust uruchom `build_and_deploy_theme` (`build_and_deploy_theme.exe` na Windowsie) z tymi samymi opcjami zamiast `python3 build_and_deploy_theme.py`.
 
 ### 1. Pobranie repozytorium
 
@@ -144,9 +148,52 @@ Na Windowsie zamiast `python3` wpisz `py` (`py build_and_deploy_theme.py --build
 
 ---
 
+## 🦀 Program w Rust
+
+`build_and_deploy_theme` (`build_and_deploy_theme.exe` na Windowsie) to główny program. Przyjmuje te same opcje i ten sam `boot-config.json` co skrypt w Pythonie i nie potrzebuje ani Pythona, ani Pillow. Skrypt `build_and_deploy_theme.py` zostaje w repozytorium i nadal działa.
+
+- **Ten sam wynik:** w 6 budowach wzorcowych wszystkie 43 pliki PNG każdej budowy były identyczne, piksel w piksel, z budową Pythona, a `theme.conf` był identyczny co do bajta.
+- **Szybciej:** zbudowanie motywu 1080p trwało kilka razy krócej niż skrypt w Pythonie na tym samym komputerze.
+- **Gdzie szuka swoich plików:** w folderze z zmiennej środowiskowej `GHOUL_CYBER_HOME`, jeśli jest ustawiona, w przeciwnym razie w najbliższym folderze nad programem, który zawiera `themes/`, a w ostateczności w bieżącym folderze. W archiwum wydania to rozpakowany folder. Stamtąd czytane są `themes/`, grafiki źródłowe i `boot-config.json`, a domyślne wyjście to `dist/ghoul-cyber` w nim.
+- **Jak daleko to przetestowano:** budowę porównano ze skryptem w Pythonie (zob. pierwszy punkt). Wdrożenie na Linuksie oraz instalację i usuwanie na Windowsie przetestowano na atrapach, jeszcze nie na prawdziwym komputerze z tym programem, a wersji dla Linuksa autor jeszcze nie uruchomił. Zacznij od `--dry-run` (Linux) albo `--build-only`.
+
+### Archiwa wydań
+
+Każde [wydanie](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases) ma oprócz paczek motywu i archiwum źródeł plik `SHA256SUMS.txt` oraz te archiwa programu:
+
+| Plik | Dla | Zawartość |
+| :--- | :--- | :--- |
+| `ghoul-cyber-program-<wersja>-windows-x86_64.zip` | Windows, 64-bit | `build_and_deploy_theme.exe`, `install-windows.cmd`, motywy i grafiki źródłowe, `LICENSE`, oba README |
+| `ghoul-cyber-program-<wersja>-linux-x86_64.tar.gz` | Linux, 64-bit, glibc 2.35 lub nowszy | `build_and_deploy_theme`, `install-linux.sh`, te same dane |
+| `ghoul-cyber_<wersja>_amd64.deb` | Debian 12, Ubuntu 22.04 lub nowszy i oparte na nich Mint (64-bit) | te same pliki w `/usr/lib/ghoul-cyber`, polecenie `ghoul-cyber` |
+
+Archiwa programu zawierają obraz boot managera, a program dla Windowsa nie wymaga Visual C++ Redistributable. Launchery `install-windows.cmd` i `install-linux.sh` uruchamiają program leżący obok nich; gdy go nie ma (pobrane źródła), używają Pythona. Polecenie `ghoul-cyber` z paczki `.deb` zapisuje zbudowany motyw w `~/.cache/ghoul-cyber/ghoul-cyber`, chyba że podasz `--output-dir`; własne ustawienia podaj przez `--config`.
+
+### Budowa ze źródeł
+
+```bash
+cd rust
+cargo build --release -p build_and_deploy_theme
+```
+
+Potrzebujesz aktualnego Rusta (workspace używa edycji 2024) i kompilatora C (FreeType jest kompilowany ze źródeł). Aby dołączyć własny boot manager (patrz niżej), zbuduj najpierw jego obraz: `rustup target add x86_64-unknown-uefi`, potem `cargo xtask build` w `rust/bootmgr`, potem zbuduj program jak wyżej; bez obrazu program nadal się buduje, a tylko `--boot-manager native` zatrzymuje się z komunikatem. Zbudowany w repozytorium, `rust/target/release/build_and_deploy_theme` sam znajduje `themes/` repozytorium; przy innym `CARGO_TARGET_DIR` ustaw `GHOUL_CYBER_HOME` na repozytorium. Testy: `cargo test --workspace --exclude render` (oraz `cargo test --release -p render`, który wymaga obrazów wzorcowych robionych przez `rust/render/tools/make_reference.py`). Komplet wydania dla Twojego systemu robi `python packaging/package.py all --version vX.Y.Z`.
+
+### Eksperymentalnie: własny boot manager projektu
+
+`--boot-manager native` (albo `"boot_manager": "native"` w `boot-config.json`) instaluje własny boot manager UEFI tego projektu (`rust/bootmgr`) zamiast rEFInd. Domyślnie nadal jest `refind`.
+
+- **Co instaluje:** folder `EFI/ghoul/` na partycji systemowej EFI (`ghoulx64.efi`, `theme.conf` i pliki motywu) oraz wpis rozruchowy firmware o nazwie `Ghoul Cyber`. Nigdy nie zapisuje `EFI/BOOT/BOOTX64.EFI` ani `EFI/refind`.
+- **Secure Boot:** obraz nie jest podpisany, więc instalacja odmawia działania, gdy Secure Boot jest włączony.
+- **Wypróbuj bez dotykania dysku:** `--build-only --boot-manager native` zapisuje folder w `<output-dir>/esp/EFI/ghoul/` i niczego więcej nie zmienia.
+- **Usuwanie:** `--remove-native` (tylko Windows) usuwa folder `EFI/ghoul` i wpis firmware `Ghoul Cyber`, i to tylko wtedy, gdy ten folder zainstalował ten program. Obsługuje `--dry-run` i można go łączyć z `--remove-refind`; samo `--remove-refind` usuwa tylko rEFInd. Na Linuksie `--remove-native` wypisuje, jak usunąć to ręcznie: skasuj `EFI/ghoul` na partycji EFI i wpis rozruchowy poleceniem `efibootmgr -B -b <numer>`.
+- **Zachowanie:** bez wyjścia graficznego boot manager pokazuje menu tekstowe; przy błędzie krytycznym wraca do firmware (następny wpis rozruchowy) zamiast wyłączać komputer; wpis, którego uruchomienie się nie powiodło, nie jest zapamiętywany jako ostatnio uruchomiony.
+- **Jak daleko to przetestowano:** tylko w QEMU (21 scenariuszy); nigdy na prawdziwym sprzęcie, nie z włączonym Secure Boot i nie z myszą. Jego własne ekrany, np. komunikaty o błędach, używają prostej wbudowanej czcionki. Jeśli ją wypróbujesz, zachowaj sposób uruchomienia systemu bez niej (klawisz menu rozruchu w Twoim firmware).
+
+---
+
 ## 🪟 Ręczna instalacja na Windowsie
 
-Bez `--install` skrypt na Windowsie nie dotyka partycji rozruchowej. Jeśli wolisz zrobić wszystko ręcznie, zbuduj paczkę (`py build_and_deploy_theme.py --build-only`) **albo** pobierz gotowe archiwum `ghoul-cyber-v*.zip` z [Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases), a następnie w terminalu **uruchomionym jako administrator**:
+Bez `--install` skrypt na Windowsie nie dotyka partycji rozruchowej. Jeśli wolisz zrobić wszystko ręcznie, zbuduj paczkę (`build_and_deploy_theme.exe --build-only`, a z repozytorium `py build_and_deploy_theme.py --build-only`) **albo** pobierz gotowe archiwum `ghoul-cyber-v*.zip` z [Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases), a następnie w terminalu **uruchomionym jako administrator**:
 
 ```powershell
 mountvol S: /S
@@ -173,7 +220,7 @@ Nie potrzebujesz Linuksa, żeby mieć ten ekran startowy — **wszystko robi jed
 Wejdź na https://aka.ms/myrecoverykey, znajdź swój klucz i **zapisz go** na kartce albo zrób mu zdjęcie. Program sam wstrzymuje BitLockera przed każdą zmianą rozruchu, więc klucz nie powinien być potrzebny — ale lepiej go mieć.
 
 ### Krok 2 — Uruchom instalator
-Pobierz repozytorium ([ZIP](https://github.com/Dismonder/refind-theme-ghoul-cyber/archive/refs/heads/main.zip)), **rozpakuj je** i kliknij dwukrotnie **`install-windows.cmd`**. Gdy brakuje Pythona, zaproponuje jego instalację. Rozdzielczość ekranu wykrywa się sama. Potwierdź okienko uprawnień administratora. Program sam:
+Pobierz `ghoul-cyber-program-<wersja>-windows-x86_64.zip` z [Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases), **rozpakuj je** i kliknij dwukrotnie **`install-windows.cmd`** (Python niepotrzebny). Przy ZIP-ie repozytorium ([ZIP](https://github.com/Dismonder/refind-theme-ghoul-cyber/archive/refs/heads/main.zip)) launcher używa Pythona i, gdy go brakuje, proponuje jego instalację. Rozdzielczość ekranu wykrywa się sama. Potwierdź okienko uprawnień administratora. Program sam:
 
 1. sprawdza, czy komputer działa w trybie **UEFI** i czy **Secure Boot** jest wyłączony,
 2. pobiera oficjalny rEFInd 0.14.2 i sprawdza jego sumę SHA-256,
@@ -184,7 +231,7 @@ Pobierz repozytorium ([ZIP](https://github.com/Dismonder/refind-theme-ghoul-cybe
 
 **Wolisz wybrać motyw z podglądem na żywo?** Użyj zamiast tego **[Theme Studio](https://github.com/Dismonder/ghoul-cyber-theme-studio/releases/latest)**: wybierz motyw, ustaw rozdzielczość **taką jak ma Twój ekran** (Ustawienia → System → Ekran) i kliknij **ZBUDUJ I ZAINSTALUJ**. Wykonuje te same kroki.
 
-<sub>Wolisz wiersz poleceń? `py build_and_deploy_theme.py --install` (`--resolution 1920x1080` dodaj tylko, by wymusić inny rozmiar).</sub>
+<sub>Wolisz wiersz poleceń? `build_and_deploy_theme.exe --install` (z repozytorium: `py build_and_deploy_theme.py --install`; `--resolution 1920x1080` dodaj tylko, by wymusić inny rozmiar).</sub>
 
 > 🎧 Klawiatura **Bluetooth** nie działa w menu rozruchu (firmware nie obsługuje Bluetooth). Jeśli to Twoja jedyna klawiatura, instalator sprawi, że menu samo uruchomi ostatnio używany system zamiast czekać bez końca — zob. [Klawiatury i myszy Bluetooth](#-klawiatury-i-myszy-bluetooth).
 
@@ -204,8 +251,8 @@ Zobaczysz ekran Ghoul Cyber z kafelkiem Windows. Naciśnij Enter (albo odczekaj 
 - **Zamiast rEFInd startuje Windows:** w BIOS-ie przesuń *rEFInd* na początek kolejności rozruchu. Niektóre laptopy (często HP) ignorują kolejność ustawioną z Windowsa — wtedy dodaj w BIOS-ie wpis ręcznie ze ścieżką `\EFI\refind\refind_x64.efi` (HP: *Customized Boot*). Nie zmieniaj nazw i nie podmieniaj plików Microsoftu.
 - **Czarny ekran albo rEFInd nie startuje:** zaraz po włączeniu naciśnij klawisz menu rozruchu (`F12`, `F9` albo `Esc`) i wybierz **Windows Boot Manager** — Windows uruchomi się normalnie.
 - **Po dużej aktualizacji Windows znów startuje od razu:** uruchom instalator jeszcze raz (albo kliknij **ZBUDUJ I ZAINSTALUJ**) — program ustawi rEFInd z powrotem jako pierwszy.
-- **Brak internetu:** pobierz `refind-bin-0.14.2.zip` z [oficjalnej strony rEFInd](https://www.rodsbooks.com/refind/getting.html) i podaj go: `py build_and_deploy_theme.py --install --refind-zip refind-bin-0.14.2.zip`.
-- **Cofnięcie wszystkiego:** `py build_and_deploy_theme.py --remove-refind` usuwa wpis *rEFInd* z menu rozruchu i folder `EFI\refind` (razem z motywem) — tylko jeśli zainstalował je ten program. Potem możesz z powrotem włączyć Secure Boot w BIOS-ie.
+- **Brak internetu:** pobierz `refind-bin-0.14.2.zip` z [oficjalnej strony rEFInd](https://www.rodsbooks.com/refind/getting.html) i podaj go: `build_and_deploy_theme.exe --install --refind-zip refind-bin-0.14.2.zip` (z repozytorium to samo robi `py build_and_deploy_theme.py ...`).
+- **Cofnięcie wszystkiego:** `build_and_deploy_theme.exe --remove-refind` (albo `py build_and_deploy_theme.py --remove-refind`) usuwa wpis *rEFInd* z menu rozruchu i folder `EFI\refind` (razem z motywem) — tylko jeśli zainstalował je ten program. Potem możesz z powrotem włączyć Secure Boot w BIOS-ie.
 
 ---
 
@@ -232,6 +279,8 @@ Zobaczysz ekran Ghoul Cyber z kafelkiem Windows. Naciśnij Enter (albo odczekaj 
 | `--install` | Windows: po zbudowaniu instaluje motyw w rEFInd (pyta o UAC); gdy rEFInd brakuje, najpierw instaluje rEFInd |
 | `--refind-zip PLIK` | Windows: użyj pobranego `refind-bin-0.14.2.zip` zamiast pobierać go z internetu |
 | `--remove-refind` | Windows: usuń rEFInd zainstalowany przez ten program (wpis rozruchowy, `EFI\refind` i motyw) |
+| `--remove-native` | Windows: usuń własny boot manager zainstalowany przez ten program (wpis rozruchowy `Ghoul Cyber` i `EFI\ghoul`); na Linuksie wypisuje, jak usunąć go ręcznie |
+| `--boot-manager {refind,native}` | Boot manager do zainstalowania: `refind` (domyślnie) albo `native` (własny projektu, eksperymentalny: nie testowany na prawdziwym sprzęcie; odmawia instalacji, gdy Secure Boot jest włączony), zob. [Program w Rust](#-program-w-rust) |
 
 ---
 
@@ -359,6 +408,13 @@ Projekt posiada zestaw testów jednostkowych pokrywających kontrakt budowania, 
 
 ```bash
 python3 -m pytest tests
+```
+
+Program w Rust ma własne testy (potrzebują Rusta):
+
+```bash
+cd rust
+cargo test --workspace --exclude render
 ```
 
 `tests/test_robustness.py` to losowy test obciążeniowy („fuzzing”): śmieciowe ustawienia, uszkodzone pliki JSON i obrazy, nietypowe wyjście `efibootmgr` / `lsblk` / PowerShella. Każdy przypadek musi albo zadziałać, albo zatrzymać się z czytelnym komunikatem. Mocniejsza wersja i odtworzenie błędu po ziarnie:
