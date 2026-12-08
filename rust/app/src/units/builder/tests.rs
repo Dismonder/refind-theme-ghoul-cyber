@@ -167,7 +167,12 @@ impl Rig {
     }
 
     fn path(&self, name: &str) -> PathBuf {
-        self.dir.path().join(name)
+        // the long form of the temp folder: a CI runner hands out an 8.3 name (RUNNER~1), and the
+        // program prints resolved paths
+        std::fs::canonicalize(self.dir.path())
+            .map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\").to_string()))
+            .unwrap_or_else(|_| self.dir.path().to_path_buf())
+            .join(name)
     }
 
     /// A path of the rig as `&'static str` (a test leaks a few bytes, so it can sit in an argument list).

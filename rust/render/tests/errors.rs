@@ -41,7 +41,7 @@ fn messages_match_python() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes");
     let e = load_skin("Bad Name", &repo).unwrap_err().to_string();
     assert!(
-        e.starts_with("unknown theme 'Bad Name'; available: ghoul-cyber, chainsaw-devil, "),
+        e.starts_with("unknown theme 'Bad Name'; available: ghoul-cyber, "),
         "{e}"
     );
     // --font

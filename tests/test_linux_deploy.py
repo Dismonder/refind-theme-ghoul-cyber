@@ -590,6 +590,17 @@ class RootOnlyEspTests(unittest.TestCase):
             located.append(result)
             return result
 
+        real_candidates = subject._refind_candidates
+
+        def only_the_fake_esp(entries):
+            # the machine's own /boot and /efi are not part of the test: a CI runner
+            # has a real root-only ESP there, which would count as a second partition
+            return tuple(
+                path
+                for path in real_candidates(entries)
+                if not path.as_posix().startswith(("/boot/", "/efi/"))
+            )
+
         with tempfile.TemporaryDirectory() as raw:
             build = SimpleNamespace(output_dir=Path(raw) / "dist")
             with (
@@ -597,6 +608,9 @@ class RootOnlyEspTests(unittest.TestCase):
                 patch.object(subject, "is_uefi_boot", return_value=True),
                 patch.object(subject, "missing_linux_dependencies", return_value=()),
                 patch.object(subject, "_os_release_id", return_value=""),
+                patch.object(
+                    subject, "_refind_candidates", side_effect=only_the_fake_esp
+                ),
                 patch.object(subject, "install_refind", side_effect=installer),
                 patch.object(subject, "find_refind_dir", side_effect=spy),
                 self._root_only(esp, sudo),

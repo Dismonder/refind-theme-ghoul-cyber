@@ -26,6 +26,12 @@ fn pixel(x: i32) -> i32 {
     ((x + 32) & -64) >> 6
 }
 
+/// An `FT_Pos` (`c_long`: 32 bits on Windows, 64 on Linux) as `i32`; font metrics fit in 32 bits.
+#[inline]
+fn pos<T: Into<i64>>(value: T) -> i32 {
+    value.into() as i32
+}
+
 fn ft<T>(r: freetype::FtResult<T>) -> Result<T> {
     r.map_err(|e| Error::Font(e.to_string()))
 }
@@ -77,11 +83,11 @@ impl Font {
                 && let Ok(delta) = self.face.get_kerning(last_index, index, KerningMode::KerningDefault)
                 && let Some(prev) = out.last_mut()
             {
-                prev.x_advance += pixel(delta.x);
+                prev.x_advance += pixel(pos(delta.x));
             }
             out.push(GlyphInfo {
                 index,
-                x_advance: self.face.glyph().metrics().horiAdvance,
+                x_advance: pos(self.face.glyph().metrics().horiAdvance),
             });
             last_index = index;
         }
@@ -126,7 +132,8 @@ impl Font {
             .face
             .size_metrics()
             .ok_or_else(|| Error::Font("no size metrics".into()))?;
-        let (ascender, descender) = (metrics.ascender, metrics.descender);
+        // FT_Pos is c_long: 32 bits on Windows, 64 on Linux; these values fit in 32 bits
+        let (ascender, descender) = (pos(metrics.ascender), pos(metrics.descender));
         let (mut x_anchor, mut y_anchor) = (0, 0);
         if !glyphs.is_empty() {
             x_anchor = match a[0] {
