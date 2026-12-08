@@ -29,3 +29,7 @@ rust/render/tests/data export-ignore
 .claude export-ignore
 CLAUDE.md export-ignore
 rust/.rust-anything export-ignore
+
+# Embedded into make_release with include_str!, which keeps the bytes of the checkout:
+# a CRLF checkout (Windows default) would put CRLF into its usage and help texts
+rust/release/src/*.txt text eol=lf
