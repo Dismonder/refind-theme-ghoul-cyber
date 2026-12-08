@@ -205,6 +205,9 @@ impl System for Fake {
     }
     fn list_dir(&self, path: &Path) -> io::Result<Vec<String>> {
         self.guard(path)?;
+        if machine_state(path) {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "not in the fake"));
+        }
         let mut names = Vec::new();
         for entry in std::fs::read_dir(path)? {
             names.push(entry?.file_name().to_string_lossy().into_owned());
@@ -218,6 +221,9 @@ impl System for Fake {
         }
         if let Some(data) = self.files.borrow().get(path) {
             return Ok(data.clone());
+        }
+        if machine_state(path) {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "not in the fake"));
         }
         std::fs::read(path)
     }
@@ -370,4 +376,10 @@ impl Runner for Recorder {
         self.calls.borrow_mut().push(command.to_vec());
         (self.answer)(command)
     }
+}
+
+/// The host's own `/proc` and `/sys`: a fake never falls through to them, so a test sees the same
+/// machine on Windows and on a Linux CI runner.
+fn machine_state(path: &Path) -> bool {
+    path.starts_with("/proc") || path.starts_with("/sys")
 }

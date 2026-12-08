@@ -418,7 +418,8 @@ fn refind_dir_is_passed_to_the_elevated_child() {
     let script = calls[0].last().unwrap();
     assert!(script.contains("--_windows-install"));
     assert!(script.contains("--refind-dir"));
-    assert!(script.contains("EFI\\refind"));
+    // a Linux test host keeps the forward slashes of the argument
+    assert!(script.contains("EFI\\refind") || script.contains("EFI/refind"));
     assert!(
         sys.printed()
             .ends_with("Restart the PC to see the new boot screen.\n")

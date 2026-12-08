@@ -4,7 +4,7 @@ name: CI
 # implementation and the launchers, and the UEFI boot manager build. Releases are made by release.yml.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -34,6 +34,14 @@ jobs:
         working-directory: rust
     steps:
       - uses: actions/checkout@v4
+
+      # the default TEMP of a Windows runner has an 8.3 component (RUNNER~1); tests compare paths
+      # with the resolved long form, so give them a temp folder without one
+      - name: Temp folder without a short name
+        if: runner.os == 'Windows'
+        run: |
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
