@@ -33,3 +33,7 @@ render_*.py
 boot-config.json
 studio-settings.json
 release/
+
+# Claude Code (local)
+.claude/settings.local.json
+.claude/memory/

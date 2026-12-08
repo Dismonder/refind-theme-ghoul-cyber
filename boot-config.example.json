@@ -24,6 +24,9 @@
     "default_selection": "+",
     "enable_mouse": true
   },
+  "input": {
+    "bluetooth": "auto"
+  },
   "entries": [
     {
       "label": "Windows 11 Gaming",

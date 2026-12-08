@@ -29,6 +29,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -36,34 +37,79 @@ import platform
 import random
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import traceback
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Callable, Iterable, Iterator, Mapping, Sequence
 
-try:
-    from PIL import (
-        Image,
-        ImageChops,
-        ImageDraw,
-        ImageEnhance,
-        ImageFilter,
-        ImageFont,
-        ImageOps,
+MIN_PYTHON = (3, 9)
+# ImageDraw.rounded_rectangle (8.2.0) is the newest Pillow API the renderers use;
+# the resampling enum added in 9.1 is bridged by the RESAMPLE_* constants below.
+MIN_PILLOW = (8, 2, 0)
+
+Image = ImageChops = ImageDraw = ImageEnhance = ImageFilter = ImageFont = ImageOps = (
+    None
+)
+RESAMPLE_LANCZOS = RESAMPLE_BILINEAR = RESAMPLE_BICUBIC = RESAMPLE_BOX = None
+
+
+def _pillow_version(module) -> tuple[int, ...]:
+    """(major, minor, patch) of a Pillow module, () when it cannot be read."""
+    found = re.match(
+        r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(getattr(module, "__version__", ""))
     )
-except ImportError as exc:  # pragma: no cover - exercised on the target host
-    Image = None
-    ImageChops = None
-    ImageDraw = None
-    ImageEnhance = None
-    ImageFilter = None
-    ImageFont = None
-    ImageOps = None
-    PIL_IMPORT_ERROR: ImportError | None = exc
-else:
-    PIL_IMPORT_ERROR = None
+    return tuple(int(part or 0) for part in found.groups()) if found else ()
+
+
+# True once an OLD Pillow was imported in this process: its C extension stays
+# cached, so an upgraded copy cannot be loaded here (see _pip_install_pillow).
+PILLOW_LOADED_OLD = False
+# Set for the child that re-runs the command after the upgrade: no second upgrade.
+PILLOW_RERUN_ENV = "GHOUL_CYBER_PILLOW_RERUN"
+
+
+def _load_pillow() -> ImportError | None:
+    """Import Pillow into this module; the ImportError when it is missing or too old."""
+    global Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+    global RESAMPLE_LANCZOS, RESAMPLE_BILINEAR, RESAMPLE_BICUBIC, RESAMPLE_BOX
+    global PILLOW_LOADED_OLD
+    try:
+        import PIL
+        from PIL import (
+            Image,
+            ImageChops,
+            ImageDraw,
+            ImageEnhance,
+            ImageFilter,
+            ImageFont,
+            ImageOps,
+        )
+    except ImportError as exc:  # pragma: no cover - exercised on the target host
+        return exc
+    version = _pillow_version(PIL)
+    if version and version < MIN_PILLOW:
+        # forget the old copy, or the retry after "pip install --upgrade" finds it again
+        for name in [m for m in sys.modules if m == "PIL" or m.startswith("PIL.")]:
+            del sys.modules[name]
+        PILLOW_LOADED_OLD = True
+        return ImportError(
+            f"Pillow {PIL.__version__} is older than the required "
+            f"{'.'.join(map(str, MIN_PILLOW))}"
+        )
+    # Pillow before 9.1 has the filters on Image itself, not on a Resampling enum
+    resampling = getattr(Image, "Resampling", Image)
+    RESAMPLE_LANCZOS = resampling.LANCZOS
+    RESAMPLE_BILINEAR = resampling.BILINEAR
+    RESAMPLE_BICUBIC = resampling.BICUBIC
+    RESAMPLE_BOX = resampling.BOX
+    return None
+
+
+PIL_IMPORT_ERROR: ImportError | None = _load_pillow()
 
 
 THEME_NAME = "ghoul-cyber"
@@ -97,19 +143,50 @@ BADGE_ICON_SIZE = BIG_ICON_SIZE // 4  # rEFInd draws drive badges at big/4
 SELECTION_BIG_SIZE = round(BIG_ICON_SIZE * SELECTION_SCALE)
 SELECTION_SMALL_SIZE = round(SMALL_ICON_SIZE * SELECTION_SCALE)
 OS_ICON_NAMES = (
-    "os_win", "os_win_dev", "os_win_game", "os_cachyos", "os_linux",
-    "os_arch", "os_ubuntu", "os_debian", "os_fedora", "os_mac", "os_unknown",
+    "os_win",
+    "os_win_dev",
+    "os_win_game",
+    "os_cachyos",
+    "os_linux",
+    "os_arch",
+    "os_ubuntu",
+    "os_debian",
+    "os_fedora",
+    "os_mac",
+    "os_unknown",
 )
 TOOL_ICON_NAMES = (
-    "tool_firmware", "tool_shutdown", "tool_reboot", "tool_shell",
-    "tool_memtest", "tool_mok_tool", "tool_netboot", "tool_part",
-    "tool_rescue", "tool_fwupdate", "func_firmware", "func_shutdown",
-    "func_reset", "func_about", "func_exit", "func_hidden", "func_bootorder",
-    "func_csr_rotate", "arrow_left", "arrow_right", "mouse",
-    "func_install", "tool_windows_rescue", "tool_apple_rescue",
+    "tool_firmware",
+    "tool_shutdown",
+    "tool_reboot",
+    "tool_shell",
+    "tool_memtest",
+    "tool_mok_tool",
+    "tool_netboot",
+    "tool_part",
+    "tool_rescue",
+    "tool_fwupdate",
+    "func_firmware",
+    "func_shutdown",
+    "func_reset",
+    "func_about",
+    "func_exit",
+    "func_hidden",
+    "func_bootorder",
+    "func_csr_rotate",
+    "arrow_left",
+    "arrow_right",
+    "mouse",
+    "func_install",
+    "tool_windows_rescue",
+    "tool_apple_rescue",
 )
 BADGE_ICON_NAMES = (
-    "vol_internal", "vol_external", "vol_optical", "vol_net", "vol_efi",
+    "vol_internal",
+    "vol_external",
+    "vol_optical",
+    "vol_net",
+    "vol_efi",
 )
 
 IMAGE_SIZES: dict[str, tuple[int, int]] = {}
@@ -124,7 +201,11 @@ def configure_geometry(big: int, small: int, selection_scale: float = 1.125) -> 
     """
     global BIG_ICON_SIZE, SMALL_ICON_SIZE, SELECTION_SCALE, BADGE_ICON_SIZE
     global SELECTION_BIG_SIZE, SELECTION_SMALL_SIZE, IMAGE_SIZES, OWNED_RELATIVE_PATHS
-    BIG_ICON_SIZE, SMALL_ICON_SIZE, SELECTION_SCALE = int(big), int(small), float(selection_scale)
+    BIG_ICON_SIZE, SMALL_ICON_SIZE, SELECTION_SCALE = (
+        int(big),
+        int(small),
+        float(selection_scale),
+    )
     BADGE_ICON_SIZE = max(16, BIG_ICON_SIZE // 4)
     SELECTION_BIG_SIZE = round(BIG_ICON_SIZE * SELECTION_SCALE)
     SELECTION_SMALL_SIZE = round(SMALL_ICON_SIZE * SELECTION_SCALE)
@@ -133,8 +214,14 @@ def configure_geometry(big: int, small: int, selection_scale: float = 1.125) -> 
         "selection_big.png": (SELECTION_BIG_SIZE, SELECTION_BIG_SIZE),
         "selection_small.png": (SELECTION_SMALL_SIZE, SELECTION_SMALL_SIZE),
         **{f"icons/{n}.png": (BIG_ICON_SIZE, BIG_ICON_SIZE) for n in OS_ICON_NAMES},
-        **{f"icons/{n}.png": (SMALL_ICON_SIZE, SMALL_ICON_SIZE) for n in TOOL_ICON_NAMES},
-        **{f"icons/{n}.png": (BADGE_ICON_SIZE, BADGE_ICON_SIZE) for n in BADGE_ICON_NAMES},
+        **{
+            f"icons/{n}.png": (SMALL_ICON_SIZE, SMALL_ICON_SIZE)
+            for n in TOOL_ICON_NAMES
+        },
+        **{
+            f"icons/{n}.png": (BADGE_ICON_SIZE, BADGE_ICON_SIZE)
+            for n in BADGE_ICON_NAMES
+        },
     }
     OWNED_RELATIVE_PATHS = tuple(
         PurePosixPath(path)
@@ -146,39 +233,85 @@ configure_geometry(BIG_ICON_SIZE, SMALL_ICON_SIZE, SELECTION_SCALE)
 MANAGED_BEGIN = "# BEGIN ghoul-cyber managed theme"
 MANAGED_INCLUDE = "include themes/ghoul-cyber/theme.conf"
 MANAGED_END = "# END ghoul-cyber managed theme"
+
+
 @dataclass(frozen=True)
 class PackageManager:
     install: tuple[str, ...]
-    refresh: tuple[str, ...] | None   # run once, then retry, if install fails
-    names: Mapping[str, str | None]  # what we need -> package name (None = not packaged)
+    refresh: tuple[str, ...] | None  # run once, then retry, if install fails
+    names: Mapping[
+        str, str | None
+    ]  # what we need -> package name (None = not packaged)
 
 
 # Checked against each distribution's repositories (2026-09).
 LINUX_PACKAGE_MANAGERS: dict[str, PackageManager] = {
     "pacman": PackageManager(  # Arch, CachyOS, EndeavourOS, Manjaro
-        ("pacman", "-S", "--needed", "--noconfirm"), ("pacman", "-Sy", "--needed", "--noconfirm"),
-        {"Pillow": "python-pillow", "efibootmgr": "efibootmgr", "lsblk": "util-linux",
-         "findmnt": "util-linux", "font": "ttf-dejavu", "refind": "refind"}),
+        ("pacman", "-S", "--needed", "--noconfirm"),
+        None,  # never "pacman -Sy <pkg>": a partial upgrade breaks Arch systems
+        {
+            "Pillow": "python-pillow",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "util-linux",
+            "font": "ttf-dejavu",
+            "refind": "refind",
+        },
+    ),
     "apt-get": PackageManager(  # Debian, Ubuntu, Mint, Pop!_OS
-        ("apt-get", "install", "-y"), ("apt-get", "update"),
-        {"Pillow": "python3-pil", "efibootmgr": "efibootmgr", "lsblk": "util-linux",
-         "findmnt": "util-linux", "font": "fonts-dejavu-core", "refind": "refind"}),
+        ("apt-get", "install", "-y"),
+        ("apt-get", "update"),
+        {
+            "Pillow": "python3-pil",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "util-linux",
+            "font": "fonts-dejavu-core",
+            "refind": "refind",
+        },
+    ),
     "dnf": PackageManager(  # Fedora, Nobara, RHEL clones
-        ("dnf", "install", "-y"), ("dnf", "makecache"),
-        {"Pillow": "python3-pillow", "efibootmgr": "efibootmgr", "lsblk": "util-linux",
-         "findmnt": "util-linux", "font": "dejavu-sans-mono-fonts", "refind": "rEFInd"}),
+        ("dnf", "install", "-y"),
+        ("dnf", "makecache"),
+        {
+            "Pillow": "python3-pillow",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "util-linux",
+            "font": "dejavu-sans-mono-fonts",
+            "refind": "rEFInd",
+        },
+    ),
     "zypper": PackageManager(  # openSUSE (no rEFInd in the official repositories)
-        ("zypper", "--non-interactive", "install"), ("zypper", "--non-interactive", "refresh"),
-        {"Pillow": "python3-Pillow", "efibootmgr": "efibootmgr", "lsblk": "util-linux",
-         "findmnt": "util-linux", "font": "dejavu-fonts", "refind": None}),
+        ("zypper", "--non-interactive", "install"),
+        ("zypper", "--non-interactive", "refresh"),
+        {
+            "Pillow": "python3-Pillow",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "util-linux",
+            "font": "dejavu-fonts",
+            "refind": None,
+        },
+    ),
     "xbps-install": PackageManager(  # Void
-        ("xbps-install", "-y"), ("xbps-install", "-S"),
-        {"Pillow": "python3-Pillow", "efibootmgr": "efibootmgr", "lsblk": "util-linux",
-         "findmnt": "util-linux", "font": "dejavu-fonts-ttf", "refind": "refind"}),
+        ("xbps-install", "-y"),
+        ("xbps-install", "-S"),
+        {
+            "Pillow": "python3-Pillow",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "util-linux",
+            "font": "dejavu-fonts-ttf",
+            "refind": "refind",
+        },
+    ),
     "apk": PackageManager(  # Alpine
-        ("apk", "add"), ("apk", "update"),
-        {"Pillow": "py3-pillow", "efibootmgr": "efibootmgr", "lsblk": "lsblk",
-         "findmnt": "findmnt", "font": "font-dejavu", "refind": "refind"}),
+        ("apk", "add"),
+        ("apk", "update"),
+        {
+            "Pillow": "py3-pillow",
+            "efibootmgr": "efibootmgr",
+            "lsblk": "lsblk",
+            "font": "font-dejavu",
+            "refind": "refind",
+        },
+    ),
 }
 PACMAN_PACKAGES = LINUX_PACKAGE_MANAGERS["pacman"].names
 REFIND_DOWNLOAD = "https://www.rodsbooks.com/refind/getting.html"
@@ -187,10 +320,23 @@ FONT_CANDIDATES = (
     Path("/usr/share/fonts/TTF/DejaVuSansMono.ttf"),
     Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
     Path("/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf"),
-    Path(r"C:\Windows\Fonts\CascadiaMono.ttf"),
-    Path(r"C:\Windows\Fonts\CascadiaCode.ttf"),
-    Path(r"C:\Windows\Fonts\consola.ttf"),
+    *(
+        Path(
+            os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows",
+            "Fonts",
+            name,
+        )
+        for name in (
+            "CascadiaMono.ttf",
+            "CascadiaCode.ttf",
+            "consola.ttf",
+            "lucon.ttf",
+            "cour.ttf",
+        )
+    ),
 )
+BLUETOOTH_MODES = ("auto", "on", "off")
+BLUETOOTH_SAFE_TIMEOUT = 10
 NAV_LEFT = "_SELECT OS    [ ↑ ][ ↓ ] NAVIGATE    [ "
 NAV_ENTER = "ENTER"
 NAV_RIGHT = " ] SELECT    [ E ] EDIT BOOT    [ TAB ] INFO"
@@ -198,6 +344,18 @@ NAV_RIGHT = " ] SELECT    [ E ] EDIT BOOT    [ TAB ] INFO"
 
 class ThemeError(RuntimeError):
     """A user-facing build or deployment failure."""
+
+
+class RefindUnreadableError(ThemeError):
+    """rEFInd may be installed, but a root-only partition (umask=0077) hides it."""
+
+
+class PillowRerun(Exception):
+    """The command was re-run in a child after a Pillow upgrade; `code` is its exit code."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -259,7 +417,7 @@ class DeploymentPlan:
     targets: tuple[BootTarget, ...]
     invoking_uid: int | None = None
     invoking_gid: int | None = None
-    tools: tuple[tuple[str, str], ...] = ()   # (source .efi, name in ESP/EFI/tools)
+    tools: tuple[tuple[str, str], ...] = ()  # (source .efi, name in ESP/EFI/tools)
 
 
 @dataclass(frozen=True)
@@ -287,16 +445,14 @@ def parse_hex_color(value: str) -> tuple[int, int, int]:
     if not match:
         raise ThemeError(f"invalid color (expected #RRGGBB): {value}")
     digits = match.group(1)
-    return tuple(int(digits[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(digits[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def list_skins(skins_dir: Path = SKINS_DIR) -> list[str]:
     if not skins_dir.is_dir():
         return []
     return sorted(
-        path.name
-        for path in skins_dir.iterdir()
-        if (path / "theme.json").is_file()
+        path.name for path in skins_dir.iterdir() if (path / "theme.json").is_file()
     )
 
 
@@ -337,47 +493,89 @@ def load_skin(name: str, skins_dir: Path = SKINS_DIR) -> Skin:
 # In order of importance: rEFInd shows them in this order and refind.max_tools
 # keeps the first ones.
 REFIND_TOOLS = (
-    "firmware", "reboot", "shutdown", "shell", "memtest", "about", "bootorder",
-    "hidden_tags", "fwupdate", "install", "mok_tool", "gdisk", "gptsync", "netboot",
-    "apple_recovery", "windows_recovery", "csr_rotate", "exit",
+    "firmware",
+    "reboot",
+    "shutdown",
+    "shell",
+    "memtest",
+    "about",
+    "bootorder",
+    "hidden_tags",
+    "fwupdate",
+    "install",
+    "mok_tool",
+    "gdisk",
+    "gptsync",
+    "netboot",
+    "apple_recovery",
+    "windows_recovery",
+    "csr_rotate",
+    "exit",
 )
 # "arrows" is driven by layout.scroll_arrows instead.
 REFIND_HIDEUI = (
-    "banner", "label", "singleuser", "safemode", "hwtest", "hints", "editor", "badges",
+    "banner",
+    "label",
+    "singleuser",
+    "safemode",
+    "hwtest",
+    "hints",
+    "editor",
+    "badges",
 )
 TILE_XSPACING = 8  # rEFInd's gap between tiles (menu.c)
 REFIND_SCANFOR = (
-    "internal", "external", "optical", "netboot", "manual", "firmware",
-    "hdbios", "biosexternal", "cd",
+    "internal",
+    "external",
+    "optical",
+    "netboot",
+    "manual",
+    "firmware",
+    "hdbios",
+    "biosexternal",
+    "cd",
 )
 DEFAULT_CONFIG_NAME = "boot-config.json"
 HARDWARE_LINES = ("uefi", "cpu", "ram", "gpu", "nvme")
 ENTRY_CARDS = {
-    "cachyos": "os_cachyos", "win_dev": "os_win_dev", "win_game": "os_win_game",
-    "windows": "os_win", "linux": "os_linux", "arch": "os_arch",
-    "ubuntu": "os_ubuntu", "debian": "os_debian", "fedora": "os_fedora",
-    "mac": "os_mac", "other": "os_unknown",
+    "cachyos": "os_cachyos",
+    "win_dev": "os_win_dev",
+    "win_game": "os_win_game",
+    "windows": "os_win",
+    "linux": "os_linux",
+    "arch": "os_arch",
+    "ubuntu": "os_ubuntu",
+    "debian": "os_debian",
+    "fedora": "os_fedora",
+    "mac": "os_mac",
+    "other": "os_unknown",
 }
 # Cards that carry an index number, in the author's default order.
 NUMBERED_CARDS = ("win_dev", "win_game", "cachyos", "linux", "windows", "arch")
 CARD_LABELS = {
-    "win_dev": "Windows DEV", "win_game": "Windows GAMING", "cachyos": "CachyOS",
-    "linux": "Linux", "windows": "Windows", "arch": "Arch Linux",
+    "win_dev": "Windows DEV",
+    "win_game": "Windows GAMING",
+    "cachyos": "CachyOS",
+    "linux": "Linux",
+    "windows": "Windows",
+    "arch": "Arch Linux",
 }
 # Card asset stem -> card key (the painted cards whose number gets replaced).
 CARD_STEMS = {
-    "selection_item_windev": "win_dev", "selection_item_wingame": "win_game",
-    "selection_item_linux": "cachyos", "card_linux": "linux",
+    "selection_item_windev": "win_dev",
+    "selection_item_wingame": "win_game",
+    "selection_item_linux": "cachyos",
+    "card_linux": "linux",
 }
 
 
 @dataclass(frozen=True)
 class OptionSpec:
-    key: str            # "section.name"
-    kind: str           # bool | int | float | choice | multi | order | text | lines | color | entries
+    key: str  # "section.name"
+    kind: str  # bool | int | float | choice | multi | order | text | lines | color | entries
     default: object
-    group: str          # Theme Studio tab
-    label: str          # Polish label shown in Theme Studio
+    group: str  # Theme Studio tab
+    label: str  # Polish label shown in Theme Studio
     help: str = ""
     minimum: float | None = None
     maximum: float | None = None
@@ -387,101 +585,340 @@ class OptionSpec:
 
 OPTION_SPECS: tuple[OptionSpec, ...] = (
     # Układ
-    OptionSpec("layout.resolution", "choice", "3840x2160", "Układ", "Rozdzielczość ekranu",
-               "Natywna rozdzielczość monitora. Tło i rozmiary ikon dopasują się same.",
-               choices=("3840x2160", "2560x1440", "1920x1080", "1600x900", "1280x720")),
-    OptionSpec("layout.icon_size", "int", 0, "Układ", "Rozmiar kafelków systemów (px)",
-               "0 = automatycznie (768 px w 4K, 384 px w 1080p).", 0, 1024),
-    OptionSpec("layout.tool_size", "int", 0, "Układ", "Rozmiar ikon narzędzi (px)",
-               "0 = automatycznie (240 px w 4K).", 0, 512),
-    OptionSpec("layout.visible_tiles", "int", 0, "Układ", "Ile kafelków systemów widać naraz",
-               "0 = automatycznie z rozmiaru kafelków (w 4K: 3). Liczba > 0 dobiera rozmiar kafelków tak, "
-               "żeby tyle się zmieściło; pozostałe systemy przewijają się o jeden. 1 kafelek tylko do 1440p.",
-               0, 8),
-    OptionSpec("layout.scroll_arrows", "bool", False, "Układ", "Strzałki przewijania",
-               "Strzałki po bokach rzędu systemów, gdy nie wszystkie się mieszczą."),
-    OptionSpec("layout.selection_scale", "float", 1.125, "Układ", "Wielkość ramki zaznaczenia",
-               "Ramka względem kafelka: 1.0 = tuż przy krawędzi.", 1.0, 1.5),
-    OptionSpec("layout.art_scale", "float", 0.84, "Układ", "Skala grafiki w rogach",
-               "Dotyczy motywów z grafiką AI. Mniej = więcej czarnego tła.", 0.5, 1.0),
-    OptionSpec("layout.art_brightness", "float", 0.0, "Układ", "Jasność grafiki",
-               "0 = wartość z motywu. 1.0 = oryginał, mniej = ciemniej.", 0.0, 1.5),
-    OptionSpec("layout.ui_dim", "float", 1.0, "Układ", "Przyciemnianie pod interfejsem",
-               "Jak mocno przyciemnić grafikę pod kafelkami i tekstem (0 = wcale).", 0.0, 1.0),
+    OptionSpec(
+        "layout.resolution",
+        "choice",
+        "3840x2160",
+        "Układ",
+        "Rozdzielczość ekranu",
+        "Rozdzielczość motywu. Bez zapisanej wartości program wykrywa ekran i "
+        "wybiera najbliższy obsługiwany rozmiar, który się na nim mieści. "
+        "Tło i rozmiary ikon dopasują się same.",
+        choices=("3840x2160", "2560x1440", "1920x1080", "1600x900", "1280x720"),
+    ),
+    OptionSpec(
+        "layout.icon_size",
+        "int",
+        0,
+        "Układ",
+        "Rozmiar kafelków systemów (px)",
+        "0 = automatycznie (768 px w 4K, 384 px w 1080p).",
+        0,
+        1024,
+    ),
+    OptionSpec(
+        "layout.tool_size",
+        "int",
+        0,
+        "Układ",
+        "Rozmiar ikon narzędzi (px)",
+        "0 = automatycznie (240 px w 4K).",
+        0,
+        512,
+    ),
+    OptionSpec(
+        "layout.visible_tiles",
+        "int",
+        0,
+        "Układ",
+        "Ile kafelków systemów widać naraz",
+        "0 = automatycznie z rozmiaru kafelków (w 4K: 3). Liczba > 0 dobiera rozmiar kafelków tak, "
+        "żeby tyle się zmieściło; pozostałe systemy przewijają się o jeden. 1 kafelek tylko do 1440p.",
+        0,
+        8,
+    ),
+    OptionSpec(
+        "layout.scroll_arrows",
+        "bool",
+        False,
+        "Układ",
+        "Strzałki przewijania",
+        "Strzałki po bokach rzędu systemów, gdy nie wszystkie się mieszczą.",
+    ),
+    OptionSpec(
+        "layout.selection_scale",
+        "float",
+        1.125,
+        "Układ",
+        "Wielkość ramki zaznaczenia",
+        "Ramka względem kafelka: 1.0 = tuż przy krawędzi.",
+        1.0,
+        1.5,
+    ),
+    OptionSpec(
+        "layout.art_scale",
+        "float",
+        0.84,
+        "Układ",
+        "Skala grafiki w rogach",
+        "Dotyczy motywów z grafiką AI. Mniej = więcej czarnego tła.",
+        0.5,
+        1.0,
+    ),
+    OptionSpec(
+        "layout.art_brightness",
+        "float",
+        0.0,
+        "Układ",
+        "Jasność grafiki",
+        "0 = wartość z motywu. 1.0 = oryginał, mniej = ciemniej.",
+        0.0,
+        1.5,
+    ),
+    OptionSpec(
+        "layout.ui_dim",
+        "float",
+        1.0,
+        "Układ",
+        "Przyciemnianie pod interfejsem",
+        "Jak mocno przyciemnić grafikę pod kafelkami i tekstem (0 = wcale).",
+        0.0,
+        1.0,
+    ),
     # Elementy
-    OptionSpec("hud.accent", "color", "", "Elementy", "Kolor akcentu",
-               "#RRGGBB. Puste = kolor motywu. Przekolorowuje ramkę, ikony i HUD."),
+    OptionSpec(
+        "hud.accent",
+        "color",
+        "",
+        "Elementy",
+        "Kolor akcentu",
+        "#RRGGBB. Puste = kolor motywu. Przekolorowuje ramkę, ikony i HUD.",
+    ),
     OptionSpec("hud.title", "bool", True, "Elementy", "Tytuł w lewym górnym rogu"),
-    OptionSpec("hud.title_text", "text", "", "Elementy", "Własny tytuł",
-               "Puste = tytuł motywu, np. CURSED_DOMAIN_v1.0.", max_len=40),
+    OptionSpec(
+        "hud.title_text",
+        "text",
+        "",
+        "Elementy",
+        "Własny tytuł",
+        "Puste = tytuł motywu, np. CURSED_DOMAIN_v1.0.",
+        max_len=40,
+    ),
     OptionSpec("hud.tagline", "bool", True, "Elementy", "Hasło w prawym górnym rogu"),
     OptionSpec("hud.tagline_text", "text", "", "Elementy", "Własne hasło", max_len=40),
     OptionSpec("hud.kanji", "bool", True, "Elementy", "Pionowa kolumna znaków"),
-    OptionSpec("hud.kanji_text", "text", "", "Elementy", "Własne znaki (do 5)", max_len=5),
+    OptionSpec(
+        "hud.kanji_text", "text", "", "Elementy", "Własne znaki (do 5)", max_len=5
+    ),
     OptionSpec("hud.hardware", "bool", True, "Elementy", "Informacje o sprzęcie"),
-    OptionSpec("hud.hardware_lines", "multi", HARDWARE_LINES, "Elementy", "Które wiersze sprzętu",
-               choices=HARDWARE_LINES),
-    OptionSpec("hud.custom_lines", "lines", (), "Elementy", "Własne wiersze pod sprzętem",
-               "Do 4 wierszy, np. imię, hostname, motto.", max_len=60),
-    OptionSpec("hud.status_line", "bool", True, "Elementy", "Wiersz statusu z kursorem"),
-    OptionSpec("hud.status_text", "text", "INIT_CORE_v2.6...", "Elementy", "Tekst statusu", max_len=40),
-    OptionSpec("hud.decorations", "bool", True, "Elementy", "Ozdobniki HUD (linijki, narożniki)"),
-    OptionSpec("hud.nav_bar", "bool", True, "Elementy", "Pasek podpowiedzi klawiszy na dole"),
-    OptionSpec("hud.scanlines", "bool", True, "Elementy", "Linie skanowania (efekt CRT)"),
+    OptionSpec(
+        "hud.hardware_lines",
+        "multi",
+        HARDWARE_LINES,
+        "Elementy",
+        "Które wiersze sprzętu",
+        choices=HARDWARE_LINES,
+    ),
+    OptionSpec(
+        "hud.custom_lines",
+        "lines",
+        (),
+        "Elementy",
+        "Własne wiersze pod sprzętem",
+        "Do 4 wierszy, np. imię, hostname, motto.",
+        max_len=60,
+    ),
+    OptionSpec(
+        "hud.status_line", "bool", True, "Elementy", "Wiersz statusu z kursorem"
+    ),
+    OptionSpec(
+        "hud.status_text",
+        "text",
+        "INIT_CORE_v2.6...",
+        "Elementy",
+        "Tekst statusu",
+        max_len=40,
+    ),
+    OptionSpec(
+        "hud.decorations",
+        "bool",
+        True,
+        "Elementy",
+        "Ozdobniki HUD (linijki, narożniki)",
+    ),
+    OptionSpec(
+        "hud.nav_bar", "bool", True, "Elementy", "Pasek podpowiedzi klawiszy na dole"
+    ),
+    OptionSpec(
+        "hud.scanlines", "bool", True, "Elementy", "Linie skanowania (efekt CRT)"
+    ),
     OptionSpec("hud.glitch", "bool", True, "Elementy", "Paski glitch"),
-    OptionSpec("hud.ghoul_overlay", "bool", True, "Elementy", "Oryginalna nakładka Ghoul Cyber",
-               "Tylko motyw ghoul-cyber. Wyłączona = HUD rysowany jak w innych motywach."),
-    OptionSpec("cards.numbers", "bool", True, "Elementy", "Numery na kafelkach systemów",
-               "01, 02, ... w lewym dolnym rogu kafelka. Wyłączone = kafelki bez numerów."),
-    OptionSpec("cards.order", "order", (), "Elementy", "Kolejność numerów",
-               "Puste = automatycznie: najpierw Twoje wpisy menu, potem systemy wykryte na tym "
-               "komputerze. Kafelki spoza listy nie dostaną numeru.", choices=NUMBERED_CARDS),
+    OptionSpec(
+        "hud.ghoul_overlay",
+        "bool",
+        True,
+        "Elementy",
+        "Oryginalna nakładka Ghoul Cyber",
+        "Tylko motyw ghoul-cyber. Wyłączona = HUD rysowany jak w innych motywach.",
+    ),
+    OptionSpec(
+        "cards.numbers",
+        "bool",
+        True,
+        "Elementy",
+        "Numery na kafelkach systemów",
+        "01, 02, ... w lewym dolnym rogu kafelka. Wyłączone = kafelki bez numerów.",
+    ),
+    OptionSpec(
+        "cards.order",
+        "order",
+        (),
+        "Elementy",
+        "Kolejność numerów",
+        "Puste = automatycznie: najpierw Twoje wpisy menu, potem systemy wykryte na tym "
+        "komputerze. Kafelki spoza listy nie dostaną numeru.",
+        choices=NUMBERED_CARDS,
+    ),
     # Zachowanie
-    OptionSpec("refind.timeout", "int", 10, "Zachowanie", "Czas do automatycznego startu (s)",
-               "0 = czekaj bez końca, -1 = startuj od razu domyślny system.", -1, 600),
-    OptionSpec("refind.default_selection", "text", "", "Zachowanie", "Domyślny system",
-               "Fragment nazwy wpisu (np. CachyOS) albo + = ostatnio uruchomiony. Puste = pierwszy.",
-               max_len=40),
-    OptionSpec("refind.showtools", "multi",
-               ("firmware", "reboot", "shutdown", "shell", "memtest", "gdisk", "gptsync",
-                "netboot", "mok_tool", "fwupdate", "apple_recovery", "windows_recovery",
-                "csr_rotate", "install", "about", "bootorder", "hidden_tags"),
-               "Zachowanie", "Narzędzia w dolnym rzędzie",
-               "rEFInd pokaże tylko te, które są naprawdę dostępne.", choices=REFIND_TOOLS),
-    OptionSpec("refind.max_tools", "int", 0, "Zachowanie", "Ile narzędzi w dolnym rzędzie",
-               "0 = wszystkie dostępne. Liczone w kolejności ważności: BIOS, restart, wyłączenie, "
-               "Shell, MemTest, informacje, kolejność rozruchu, ukryte wpisy, reszta.", 0, len(REFIND_TOOLS)),
-    OptionSpec("refind.hideui", "multi", ("hints", "badges", "label"), "Zachowanie",
-               "Ukryj elementy rEFInd", choices=REFIND_HIDEUI),
-    OptionSpec("refind.scanfor", "multi", (), "Zachowanie", "Gdzie szukać systemów",
-               "Puste = domyślnie rEFInd (internal, external, optical, manual).",
-               choices=REFIND_SCANFOR),
-    OptionSpec("refind.extra_tools", "multi", ("shell", "memtest"), "Zachowanie",
-               "Doinstaluj narzędzia rEFInd",
-               "EFI Shell (Arch/CachyOS, Debian/Ubuntu) i test pamięci MemTest86+ (Arch, "
-               "Debian/Ubuntu) z pakietów dystrybucji, kopiowane do EFI/tools. Pojawią się w dolnym rzędzie.",
-               choices=("shell", "memtest")),
+    OptionSpec(
+        "refind.timeout",
+        "int",
+        10,
+        "Zachowanie",
+        "Czas do automatycznego startu (s)",
+        "0 = czekaj bez końca, -1 = startuj od razu domyślny system.",
+        -1,
+        600,
+    ),
+    OptionSpec(
+        "refind.default_selection",
+        "text",
+        "",
+        "Zachowanie",
+        "Domyślny system",
+        "Fragment nazwy wpisu (np. CachyOS) albo + = ostatnio uruchomiony. Puste = pierwszy.",
+        max_len=40,
+    ),
+    OptionSpec(
+        "refind.showtools",
+        "multi",
+        (
+            "firmware",
+            "reboot",
+            "shutdown",
+            "shell",
+            "memtest",
+            "gdisk",
+            "gptsync",
+            "netboot",
+            "mok_tool",
+            "fwupdate",
+            "apple_recovery",
+            "windows_recovery",
+            "csr_rotate",
+            "install",
+            "about",
+            "bootorder",
+            "hidden_tags",
+        ),
+        "Zachowanie",
+        "Narzędzia w dolnym rzędzie",
+        "rEFInd pokaże tylko te, które są naprawdę dostępne.",
+        choices=REFIND_TOOLS,
+    ),
+    OptionSpec(
+        "refind.max_tools",
+        "int",
+        0,
+        "Zachowanie",
+        "Ile narzędzi w dolnym rzędzie",
+        "0 = wszystkie dostępne. Liczone w kolejności ważności: BIOS, restart, wyłączenie, "
+        "Shell, MemTest, informacje, kolejność rozruchu, ukryte wpisy, reszta.",
+        0,
+        len(REFIND_TOOLS),
+    ),
+    OptionSpec(
+        "refind.hideui",
+        "multi",
+        ("hints", "badges", "label"),
+        "Zachowanie",
+        "Ukryj elementy rEFInd",
+        choices=REFIND_HIDEUI,
+    ),
+    OptionSpec(
+        "refind.scanfor",
+        "multi",
+        (),
+        "Zachowanie",
+        "Gdzie szukać systemów",
+        "Puste = domyślnie rEFInd (internal, external, optical, manual).",
+        choices=REFIND_SCANFOR,
+    ),
+    OptionSpec(
+        "refind.extra_tools",
+        "multi",
+        ("shell", "memtest"),
+        "Zachowanie",
+        "Doinstaluj narzędzia rEFInd",
+        "EFI Shell (Arch/CachyOS, Debian/Ubuntu) i test pamięci MemTest86+ (Arch, "
+        "Debian/Ubuntu) z pakietów dystrybucji, kopiowane do EFI/tools. Pojawią się w dolnym rzędzie.",
+        choices=("shell", "memtest"),
+    ),
     OptionSpec("refind.enable_mouse", "bool", False, "Zachowanie", "Obsługa myszy"),
-    OptionSpec("refind.enable_touch", "bool", False, "Zachowanie", "Obsługa ekranu dotykowego"),
-    OptionSpec("refind.dont_scan_dirs", "text", "EFI/refind,EFI/BOOT", "Zachowanie",
-               "Pomijane katalogi", "Po przecinku.", max_len=200),
-    OptionSpec("refind.dont_scan_files", "text", "refind_x64.efi,BOOTX64.EFI,bootx64.efi",
-               "Zachowanie", "Pomijane pliki", "Po przecinku.", max_len=200),
-    OptionSpec("refind.max_tags", "int", 0, "Zachowanie", "Maks. liczba systemów w menu",
-               "0 = bez limitu.", 0, 30),
+    OptionSpec(
+        "refind.enable_touch", "bool", False, "Zachowanie", "Obsługa ekranu dotykowego"
+    ),
+    OptionSpec(
+        "input.bluetooth",
+        "choice",
+        "auto",
+        "Zachowanie",
+        "Klawiatura i mysz Bluetooth",
+        "Bluetooth działa dopiero po starcie systemu, więc w menu rozruchu klawiatura BT nie "
+        "reaguje. auto = gdy ten komputer ma tylko klawiaturę BT, menu nigdy nie czeka bez "
+        "końca i startuje ostatnio używany system. on = zawsze tak, off = bez zmian.",
+        choices=BLUETOOTH_MODES,
+    ),
+    OptionSpec(
+        "refind.dont_scan_dirs",
+        "text",
+        "EFI/refind,EFI/BOOT",
+        "Zachowanie",
+        "Pomijane katalogi",
+        "Po przecinku.",
+        max_len=200,
+    ),
+    OptionSpec(
+        "refind.dont_scan_files",
+        "text",
+        "refind_x64.efi,BOOTX64.EFI,bootx64.efi",
+        "Zachowanie",
+        "Pomijane pliki",
+        "Po przecinku.",
+        max_len=200,
+    ),
+    OptionSpec(
+        "refind.max_tags",
+        "int",
+        0,
+        "Zachowanie",
+        "Maks. liczba systemów w menu",
+        "0 = bez limitu.",
+        0,
+        30,
+    ),
     # Wpisy
-    OptionSpec("entries", "entries", (), "Wpisy menu", "Własne wpisy menu",
-               "Ręczne wpisy rEFInd, np. drugi Windows na innym dysku."),
+    OptionSpec(
+        "entries",
+        "entries",
+        (),
+        "Wpisy menu",
+        "Własne wpisy menu",
+        "Ręczne wpisy rEFInd, np. drugi Windows na innym dysku.",
+    ),
 )
 OPTION_BY_KEY = {spec.key: spec for spec in OPTION_SPECS}
-_SAFE_TEXT = re.compile(r"[^\"\\{}\x00-\x1f\x7f\ud800-\udfff]*")  # no quotes, braces, control chars
+_SAFE_TEXT = re.compile(
+    r"[^\"\\{}\x00-\x1f\x7f\ud800-\udfff]*"
+)  # no quotes, braces, control chars
 _EFI_PATH = re.compile(r"[\\/][A-Za-z0-9_.\-\\/ ]{1,200}")
 _VOLUME = re.compile(r"[A-Za-z0-9 _.\-]{1,64}")
 
 
 def default_options() -> dict:
     return {
-        spec.key: tuple(c for c in spec.choices if c in spec.default) if spec.kind == "multi"
+        spec.key: tuple(c for c in spec.choices if c in spec.default)
+        if spec.kind == "multi"
         else spec.default
         for spec in OPTION_SPECS
     }
@@ -525,16 +962,30 @@ def _check_entry(index: int, entry: object, errors: list[str]) -> dict | None:
         errors.append(f"{where}.label: 1-40 characters, no quotes or braces")
     if card not in ENTRY_CARDS:
         errors.append(f"{where}.card: one of {', '.join(ENTRY_CARDS)}")
-    if not _EFI_PATH.fullmatch(loader) or ".." in loader or re.search(r"[\\/]{2}", loader):
-        errors.append(f"{where}.loader: EFI path like \\EFI\\Microsoft\\Boot\\bootmgfw.efi")
+    if (
+        not _EFI_PATH.fullmatch(loader)
+        or ".." in loader
+        or re.search(r"[\\/]{2}", loader)
+    ):
+        errors.append(
+            f"{where}.loader: EFI path like \\EFI\\Microsoft\\Boot\\bootmgfw.efi"
+        )
     if volume and not _VOLUME.fullmatch(volume):
-        errors.append(f"{where}.volume: partition GUID or label (letters, digits, - _ .)")
+        errors.append(
+            f"{where}.volume: partition GUID or label (letters, digits, - _ .)"
+        )
     if options and (len(options) > 200 or not _SAFE_TEXT.fullmatch(options)):
         errors.append(f"{where}.options: up to 200 characters, no quotes or braces")
     if len(errors) > before:
         return None  # an invalid entry is dropped, never written to theme.conf
-    return {"label": label, "card": card, "loader": loader, "volume": volume,
-            "options": options, "disabled": bool(entry.get("disabled", False))}
+    return {
+        "label": label,
+        "card": card,
+        "loader": loader,
+        "volume": volume,
+        "options": options,
+        "disabled": bool(entry.get("disabled", False)),
+    }
 
 
 def validate_options(raw: Mapping | None) -> tuple[dict, list[str], list[str]]:
@@ -563,35 +1014,71 @@ def validate_options(raw: Mapping | None) -> tuple[dict, list[str], list[str]]:
                 if not isinstance(value, bool):
                     raise ValueError("must be true or false")
             elif spec.kind in {"int", "float"}:
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or (
-                        isinstance(value, float) and not math.isfinite(value)):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or (isinstance(value, float) and not math.isfinite(value))
+                ):
                     raise ValueError("must be a number")
                 value = int(value) if spec.kind == "int" else float(value)
-                if spec.minimum is not None and value < spec.minimum or (
-                    spec.maximum is not None and value > spec.maximum
+                if (
+                    spec.minimum is not None
+                    and value < spec.minimum
+                    or (spec.maximum is not None and value > spec.maximum)
                 ):
-                    raise ValueError(f"must be between {spec.minimum:g} and {spec.maximum:g}")
+                    raise ValueError(
+                        f"must be between {spec.minimum:g} and {spec.maximum:g}"
+                    )
             elif spec.kind == "choice":
                 if value not in spec.choices:
                     raise ValueError(f"must be one of {', '.join(spec.choices)}")
             elif spec.kind == "multi":
-                if key == "refind.hideui" and isinstance(value, (list, tuple)) and "arrows" in value:
-                    value = [v for v in value if v != "arrows"]   # now layout.scroll_arrows
-                if not isinstance(value, (list, tuple)) or not all(v in spec.choices for v in value):
-                    raise ValueError(f"must be a list with items from: {', '.join(spec.choices)}")
-                value = tuple(c for c in spec.choices if c in value)  # canonical order, like Studio
+                if (
+                    key == "refind.hideui"
+                    and isinstance(value, (list, tuple))
+                    and "arrows" in value
+                ):
+                    value = [
+                        v for v in value if v != "arrows"
+                    ]  # now layout.scroll_arrows
+                if not isinstance(value, (list, tuple)) or not all(
+                    v in spec.choices for v in value
+                ):
+                    raise ValueError(
+                        f"must be a list with items from: {', '.join(spec.choices)}"
+                    )
+                value = tuple(
+                    c for c in spec.choices if c in value
+                )  # canonical order, like Studio
             elif spec.kind == "order":
-                if (not isinstance(value, (list, tuple)) or not all(v in spec.choices for v in value)
-                        or len(set(value)) != len(value)):
-                    raise ValueError(f"must be a list of distinct items from: {', '.join(spec.choices)}")
+                if (
+                    not isinstance(value, (list, tuple))
+                    or not all(v in spec.choices for v in value)
+                    or len(set(value)) != len(value)
+                ):
+                    raise ValueError(
+                        f"must be a list of distinct items from: {', '.join(spec.choices)}"
+                    )
                 value = tuple(value)
             elif spec.kind == "text":
-                if not isinstance(value, str) or len(value) > spec.max_len or not _SAFE_TEXT.fullmatch(value):
-                    raise ValueError(f"text up to {spec.max_len} characters, no quotes or braces")
+                if (
+                    not isinstance(value, str)
+                    or len(value) > spec.max_len
+                    or not _SAFE_TEXT.fullmatch(value)
+                ):
+                    raise ValueError(
+                        f"text up to {spec.max_len} characters, no quotes or braces"
+                    )
             elif spec.kind == "lines":
-                if not isinstance(value, (list, tuple)) or len(value) > 4 or not all(
-                    isinstance(v, str) and len(v) <= spec.max_len and _SAFE_TEXT.fullmatch(v)
-                    for v in value
+                if (
+                    not isinstance(value, (list, tuple))
+                    or len(value) > 4
+                    or not all(
+                        isinstance(v, str)
+                        and len(v) <= spec.max_len
+                        and _SAFE_TEXT.fullmatch(v)
+                        for v in value
+                    )
                 ):
                     raise ValueError(f"up to 4 lines of {spec.max_len} characters")
                 value = tuple(value)
@@ -624,7 +1111,9 @@ def read_json_file(path: Path, what: str = "configuration"):
     try:
         path = Path(path)
         if path.stat().st_size > MAX_CONFIG_BYTES:
-            raise ThemeError(f"{what} {path} is larger than {MAX_CONFIG_BYTES // 1000} kB")
+            raise ThemeError(
+                f"{what} {path} is larger than {MAX_CONFIG_BYTES // 1000} kB"
+            )
         return json.loads(path.read_bytes().decode("utf-8-sig"))
     except FileNotFoundError as exc:
         raise ThemeError(f"{what} not found: {path}") from exc
@@ -645,26 +1134,53 @@ def load_options(path: Path | None, *, strict: bool = True) -> dict:
     for warning in warnings:
         print(f"warning: {path.name}: {warning}", file=sys.stderr)
     if errors and strict:
-        raise ThemeError(
-            f"invalid configuration {path}:\n  - " + "\n  - ".join(errors)
-        )
+        raise ThemeError(f"invalid configuration {path}:\n  - " + "\n  - ".join(errors))
     return options
 
 
-def save_options(options: Mapping, path: Path, *, theme: str | None = None) -> None:
-    """Write only non-default options, atomically, keeping the file readable."""
+def save_options(
+    options: Mapping,
+    path: Path,
+    *,
+    theme: str | None = None,
+    keep: Iterable[str] = (),
+) -> None:
+    """Write only non-default options, atomically, keeping the file readable.
+
+    `keep` lists options written even when they equal the default. The screen
+    size is always kept once the file has it: an explicit layout.resolution (even
+    the 4K default) must stay distinguishable from "detect this PC's screen".
+    """
     defaults = default_options()
+    pinned = set(keep)
+    previous: Mapping = {}
+    try:
+        if Path(path).is_file():
+            raw = read_json_file(Path(path))
+            previous = _flatten(raw) if isinstance(raw, Mapping) else {}
+    except (OSError, ValueError, ThemeError):
+        pass
+    if "layout.resolution" in previous:
+        pinned.add("layout.resolution")
 
     def differs(key: str, value: object) -> bool:
+        if key in pinned:
+            return True
         if OPTION_BY_KEY[key].kind == "multi":  # order of ticked boxes is irrelevant
             return set(value) != set(defaults[key])
         return value != defaults[key]
 
     changed = {k: v for k, v in options.items() if k in defaults and differs(k, v)}
-    payload = {"version": 1, **({"theme": theme} if theme else {}), **nest_options(changed)}
+    payload = {
+        "version": 1,
+        **({"theme": theme} if theme else {}),
+        **nest_options(changed),
+    }
     path = Path(path)
     temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     os.replace(temporary, path)
 
 
@@ -715,7 +1231,9 @@ def render_theme_conf(options: Mapping, resolution: Resolution) -> str:
     if hideui:
         lines.append("hideui " + ",".join(hideui))
     for key in ("dont_scan_dirs", "dont_scan_files"):
-        value = ",".join(p.strip() for p in options[f"refind.{key}"].split(",") if p.strip())
+        value = ",".join(
+            p.strip() for p in options[f"refind.{key}"].split(",") if p.strip()
+        )
         if value:
             lines.append(f"{key} {value}")
     lines.append('dont_scan_firmware "Shell", "EFI Internal Shell"')
@@ -730,13 +1248,19 @@ def render_theme_conf(options: Mapping, resolution: Resolution) -> str:
         lines.append("enable_mouse")
     if options["refind.enable_touch"]:
         lines.append("enable_touch")
-    lines += ["", f"resolution {resolution.width} {resolution.height}",
-              f"timeout {options['refind.timeout']}"]
+    lines += [
+        "",
+        f"resolution {resolution.width} {resolution.height}",
+        f"timeout {options['refind.timeout']}",
+    ]
     if options["refind.default_selection"]:
         lines.append(f'default_selection "{options["refind.default_selection"]}"')
     for entry in options["entries"]:
-        lines += ["", f'menuentry "{entry["label"]}" {{',
-                  f"    icon /EFI/refind/{base}/icons/{ENTRY_CARDS[entry['card']]}.png"]
+        lines += [
+            "",
+            f'menuentry "{entry["label"]}" {{',
+            f"    icon /EFI/refind/{base}/icons/{ENTRY_CARDS[entry['card']]}.png",
+        ]
         if entry["volume"]:
             lines.append(f'    volume "{entry["volume"]}"')
         lines.append(f"    loader {entry['loader']}")
@@ -766,8 +1290,10 @@ def create_parser(script_dir: Path) -> argparse.ArgumentParser:
     parser.add_argument(
         "--resolution",
         type=parse_resolution,
-        default=Resolution(3840, 2160),
-        help="target 16:9 resolution (default: 3840x2160)",
+        default=None,
+        help="target 16:9 resolution (default: the configuration file, else this "
+        "screen's size snapped to the closest supported preset that fits it, "
+        "else 3840x2160)",
     )
     parser.add_argument(
         "--theme",
@@ -802,8 +1328,13 @@ def create_parser(script_dir: Path) -> argparse.ArgumentParser:
     parser.add_argument("--gpu")
     parser.add_argument("--nvme")
     parser.add_argument("--uefi-version", default="2.9")
+    parser.add_argument("--secure-boot", choices=("auto", "on", "off"), default="auto")
     parser.add_argument(
-        "--secure-boot", choices=("auto", "on", "off"), default="auto"
+        "--bluetooth",
+        choices=BLUETOOTH_MODES,
+        default=None,
+        help="Bluetooth keyboard/mouse handling: auto (detect), on (this PC uses only "
+        "Bluetooth input: never wait forever in the menu), off",
     )
     parser.add_argument(
         "--build-only",
@@ -829,7 +1360,7 @@ def create_parser(script_dir: Path) -> argparse.ArgumentParser:
         "--install",
         action="store_true",
         help="Windows: also install the built theme into rEFInd on the EFI partition (asks for "
-             "UAC); installs rEFInd itself first if it is missing",
+        "UAC); installs rEFInd itself first if it is missing",
     )
     parser.add_argument(
         "--refind-zip",
@@ -843,7 +1374,9 @@ def create_parser(script_dir: Path) -> argparse.ArgumentParser:
     )
     parser.add_argument("--_apply-plan", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--_windows-install", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--_windows-remove", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--_windows-remove", action="store_true", help=argparse.SUPPRESS
+    )
     parser.add_argument("--_log", type=Path, help=argparse.SUPPRESS)
     return parser
 
@@ -851,8 +1384,7 @@ def create_parser(script_dir: Path) -> argparse.ArgumentParser:
 def _require_pillow() -> None:
     if PIL_IMPORT_ERROR is not None:
         raise ThemeError(
-            "Pillow is required. On CachyOS run: "
-            "sudo pacman -S --needed python-pillow"
+            f'Pillow is required; install it with: "{sys.executable}" -m pip install Pillow'
         ) from PIL_IMPORT_ERROR
 
 
@@ -873,9 +1405,7 @@ def discover_assets(source_dir: Path) -> dict[str, Path]:
             by_stem[key].append(path)
     for stem, matches in by_stem.items():
         if not matches and stem in ASSET_STEMS:
-            raise ThemeError(
-                f"{stem}: missing PNG/JPG/JPEG asset in {source_dir}"
-            )
+            raise ThemeError(f"{stem}: missing PNG/JPG/JPEG asset in {source_dir}")
         if len(matches) > 1:
             names = ", ".join(sorted(path.name for path in matches))
             raise ThemeError(f"{stem}: multiple matching assets: {names}")
@@ -938,20 +1468,12 @@ def meaningful_bbox(image) -> tuple[int, int, int, int]:
     alpha = image.getchannel("A")
     width, height = image.size
     alpha_bytes = alpha.load()
-    rows = [
-        sum(alpha_bytes[x, y] > 8 for x in range(width)) for y in range(height)
-    ]
-    cols = [
-        sum(alpha_bytes[x, y] > 8 for y in range(height)) for x in range(width)
-    ]
+    rows = [sum(alpha_bytes[x, y] > 8 for x in range(width)) for y in range(height)]
+    cols = [sum(alpha_bytes[x, y] > 8 for y in range(height)) for x in range(width)]
     min_row_pixels = max(2, width // 200)
     min_col_pixels = max(2, height // 200)
-    active_rows = [
-        index for index, count in enumerate(rows) if count >= min_row_pixels
-    ]
-    active_cols = [
-        index for index, count in enumerate(cols) if count >= min_col_pixels
-    ]
+    active_rows = [index for index, count in enumerate(rows) if count >= min_row_pixels]
+    active_cols = [index for index, count in enumerate(cols) if count >= min_col_pixels]
     if not active_rows or not active_cols:
         raise ThemeError("asset has no visible content after alpha cleanup")
     return (
@@ -971,22 +1493,34 @@ def crop_square(image):
     center_y = (top + bottom) / 2
     square_left = round(center_x - side / 2)
     square_top = round(center_y - side / 2)
-    return image.crop(
-        (square_left, square_top, square_left + side, square_top + side)
-    )
+    return image.crop((square_left, square_top, square_left + side, square_top + side))
 
 
 def resize_asset(path: Path, size: int, *, selection_frame: bool = False):
     image = crop_square(open_rgba(path, selection_frame=selection_frame))
-    return image.resize((size, size), Image.Resampling.LANCZOS)
+    return image.resize((size, size), RESAMPLE_LANCZOS)
+
+
+# --font, used wherever a renderer has no font of its own (fallback cards)
+PREFERRED_FONT: Path | None = None
 
 
 def find_font(explicit: Path | None, size: int):
     """Load a Unicode monospace TrueType/OpenType font."""
     _require_pillow()
     candidates = FONT_CANDIDATES
+    explicit = explicit if explicit is not None else PREFERRED_FONT
     if explicit is not None:
-        candidates = (explicit.expanduser().resolve(),) + candidates
+        # a mistyped --font must not silently turn into the system font
+        path = explicit.expanduser().resolve()
+        if not path.is_file():
+            raise ThemeError(f"--font {explicit}: no such file")
+        try:
+            return ImageFont.truetype(str(path), size)
+        except OSError as exc:
+            raise ThemeError(
+                f"--font {explicit}: not a readable TrueType/OpenType font ({exc})"
+            ) from exc
     for candidate in candidates:
         if candidate.is_file():
             try:
@@ -997,8 +1531,7 @@ def find_font(explicit: Path | None, size: int):
         return ImageFont.truetype("DejaVuSansMono.ttf", size)
     except OSError as exc:
         raise ThemeError(
-            "no Unicode monospace TTF/OTF font found; install ttf-dejavu "
-            "or pass --font"
+            "no Unicode monospace TTF/OTF font found; install ttf-dejavu or pass --font"
         ) from exc
 
 
@@ -1030,20 +1563,16 @@ def render_reboot_icon(size: int = SMALL_ICON_SIZE):
         box, 35, 325, fill=(245, 245, 245, 255), width=max(1, round(24 * unit))
     )
     white_draw.polygon(head, fill=(245, 245, 245, 255))
-    return Image.alpha_composite(glow, white).resize(
-        (size, size), Image.Resampling.LANCZOS
-    )
+    return Image.alpha_composite(glow, white).resize((size, size), RESAMPLE_LANCZOS)
 
 
-def render_cyber_selection_frame(
-    base_path: Path, size: int, *, is_big: bool = True
-):
+def render_cyber_selection_frame(base_path: Path, size: int, *, is_big: bool = True):
     """Generate high-contrast cyber selection frame with luminous neon brackets."""
     _require_pillow()
     im = crop_square(open_rgba(base_path, selection_frame=True))
     enh_col = ImageEnhance.Color(im).enhance(2.0)
     enh_bri = ImageEnhance.Brightness(enh_col).enhance(1.8)
-    base_resized = enh_bri.resize((size, size), Image.Resampling.LANCZOS)
+    base_resized = enh_bri.resize((size, size), RESAMPLE_LANCZOS)
 
     scale = _supersample(size, cap=4)
     dim = size * scale
@@ -1081,7 +1610,7 @@ def render_cyber_selection_frame(
     brackets(s_draw, max(1, lw // 2), core_col)
 
     bracket_img = Image.alpha_composite(glow, sharp).resize(
-        (size, size), Image.Resampling.LANCZOS
+        (size, size), RESAMPLE_LANCZOS
     )
     return Image.alpha_composite(base_resized, bracket_img)
 
@@ -1090,7 +1619,16 @@ CJK_FONT_CANDIDATES = (
     Path("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"),
     Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
     Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
-    Path(r"C:\Windows\Fonts\msgothic.ttc"),
+    Path(
+        os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows",
+        "Fonts",
+        "msgothic.ttc",
+    ),
+    Path(
+        os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows",
+        "Fonts",
+        "YuGothR.ttc",
+    ),
 )
 CARD_WHITE = (238, 238, 242, 255)
 CARD_DIM = (150, 150, 158, 255)
@@ -1115,7 +1653,7 @@ def _grain_layer(dim: int, seed: int, *, cells: int = 256, strength: int = 15):
     small = max(8, cells)
     noise = bytes(rng.randrange(strength) for _ in range(small * small))
     layer = Image.frombytes("L", (small, small), noise)
-    return layer.resize((dim, dim), Image.Resampling.BILINEAR)
+    return layer.resize((dim, dim), RESAMPLE_BILINEAR)
 
 
 def _scanline_layer(dim: int, *, period: int, alpha: int = 46):
@@ -1137,14 +1675,12 @@ def _distress_mask(dim: int, seed: int):
         for _ in range(small * small)
     )
     mask = Image.frombytes("L", (small, small), data)
-    mask = mask.resize((dim, dim), Image.Resampling.BILINEAR)
+    mask = mask.resize((dim, dim), RESAMPLE_BILINEAR)
     draw = ImageDraw.Draw(mask)
     for _ in range(5):
         y = rng.randrange(dim)
         height = rng.randrange(max(2, dim // 260), max(4, dim // 130))
-        draw.rectangle(
-            [(0, y), (dim, y + height)], fill=rng.randrange(175, 230)
-        )
+        draw.rectangle([(0, y), (dim, y + height)], fill=rng.randrange(175, 230))
     return mask
 
 
@@ -1212,9 +1748,18 @@ def _draw_card_glyph(layer, glyph: str, box: tuple[float, float, float, float]):
     elif glyph == "arch":
         draw.polygon(
             [
-                p(0.50, 0.00), p(0.60, 0.24), p(0.53, 0.22), p(0.50, 0.30),
-                p(1.00, 1.00), p(0.66, 1.00), p(0.50, 0.66), p(0.34, 1.00),
-                p(0.00, 1.00), p(0.50, 0.30), p(0.47, 0.22), p(0.40, 0.24),
+                p(0.50, 0.00),
+                p(0.60, 0.24),
+                p(0.53, 0.22),
+                p(0.50, 0.30),
+                p(1.00, 1.00),
+                p(0.66, 1.00),
+                p(0.50, 0.66),
+                p(0.34, 1.00),
+                p(0.00, 1.00),
+                p(0.50, 0.30),
+                p(0.47, 0.22),
+                p(0.40, 0.24),
             ],
             fill=CARD_WHITE,
         )
@@ -1241,8 +1786,11 @@ def _draw_card_glyph(layer, glyph: str, box: tuple[float, float, float, float]):
             silhouette, silhouette.filter(ImageFilter.MinFilter(thickness))
         )
         layer.paste(CARD_WHITE, (0, 0), outline)
-        draw.ellipse([p(0.33, 0.46), p(0.67, 0.90)], outline=CARD_WHITE,
-                     width=max(2, round(span * 0.030)))
+        draw.ellipse(
+            [p(0.33, 0.46), p(0.67, 0.90)],
+            outline=CARD_WHITE,
+            width=max(2, round(span * 0.030)),
+        )
         draw.ellipse([p(0.375, 0.10), p(0.497, 0.27)], fill=CARD_WHITE)
         draw.ellipse([p(0.503, 0.10), p(0.625, 0.27)], fill=CARD_WHITE)
         for cx in (0.436, 0.564):
@@ -1256,7 +1804,9 @@ def _draw_card_glyph(layer, glyph: str, box: tuple[float, float, float, float]):
     elif glyph == "prompt":
         draw.line(
             [p(0.10, 0.22), p(0.44, 0.50), p(0.10, 0.78)],
-            fill=CARD_WHITE, width=stroke, joint="curve",
+            fill=CARD_WHITE,
+            width=stroke,
+            joint="curve",
         )
         draw.rectangle([p(0.56, 0.62), p(0.92, 0.78)], fill=CARD_WHITE)
     else:  # pragma: no cover - guarded by the caller
@@ -1312,26 +1862,31 @@ def render_cyber_card(
     tiny_font = find_font(None, max(4, round(dim * 0.026)))
 
     _tracked_text(
-        draw, (dim * 0.5, dim * 0.145), title, title_font, CARD_WHITE,
+        draw,
+        (dim * 0.5, dim * 0.145),
+        title,
+        title_font,
+        CARD_WHITE,
         tracking=round(dim * 0.013),
     )
     _tracked_text(
-        draw, (dim * 0.5, dim * 0.785), label, label_font, CARD_WHITE,
+        draw,
+        (dim * 0.5, dim * 0.785),
+        label,
+        label_font,
+        CARD_WHITE,
         tracking=round(dim * 0.020),
     )
 
     rule = max(1, round(dim * 0.005))
     y_rule = dim * 0.695
-    draw.line(
-        [(dim * 0.20, y_rule), (dim * 0.44, y_rule)], fill=CARD_WHITE, width=rule
-    )
-    draw.line(
-        [(dim * 0.56, y_rule), (dim * 0.80, y_rule)], fill=CARD_WHITE, width=rule
-    )
+    draw.line([(dim * 0.20, y_rule), (dim * 0.44, y_rule)], fill=CARD_WHITE, width=rule)
+    draw.line([(dim * 0.56, y_rule), (dim * 0.80, y_rule)], fill=CARD_WHITE, width=rule)
     tick = dim * 0.012
     draw.rectangle(
         [(dim * 0.47 - tick, y_rule - tick), (dim * 0.47 + tick, y_rule + tick)],
-        outline=CARD_WHITE, width=max(1, rule // 2),
+        outline=CARD_WHITE,
+        width=max(1, rule // 2),
     )
     draw.ellipse(
         [(dim * 0.53 - tick, y_rule - tick), (dim * 0.53 + tick, y_rule + tick)],
@@ -1339,23 +1894,32 @@ def render_cyber_card(
     )
 
     _tracked_text(
-        draw, (dim * 0.085, dim * 0.895), index, index_font, CARD_WHITE,
-        tracking=round(dim * 0.006), anchor="lm",
+        draw,
+        (dim * 0.085, dim * 0.895),
+        index,
+        index_font,
+        CARD_WHITE,
+        tracking=round(dim * 0.006),
+        anchor="lm",
     )
     draw.line(
         [(dim * 0.20, dim * 0.895), (dim * 0.33, dim * 0.895)],
-        fill=CARD_DIM, width=max(1, rule // 2),
+        fill=CARD_DIM,
+        width=max(1, rule // 2),
     )
     barcode_x = dim * 0.915
     for step in range(11):
         bar = max(1, round(dim * (0.004 if step % 3 else 0.008)))
         x = barcode_x - step * dim * 0.014
-        draw.rectangle(
-            [(x, dim * 0.868), (x + bar, dim * 0.905)], fill=CARD_DIM
-        )
+        draw.rectangle([(x, dim * 0.868), (x + bar, dim * 0.905)], fill=CARD_DIM)
     _tracked_text(
-        draw, (dim * 0.925, dim * 0.935), footer, tiny_font, CARD_DIM,
-        tracking=round(dim * 0.003), anchor="rm",
+        draw,
+        (dim * 0.925, dim * 0.935),
+        footer,
+        tiny_font,
+        CARD_DIM,
+        tracking=round(dim * 0.003),
+        anchor="rm",
     )
 
     if katakana:
@@ -1364,12 +1928,15 @@ def render_cyber_card(
             for offset, char in enumerate(katakana):
                 draw.text(
                     (dim * 0.865, dim * (0.30 + offset * 0.062)),
-                    char, font=cjk_font, fill=CARD_DIM, anchor="mm",
+                    char,
+                    font=cjk_font,
+                    fill=CARD_DIM,
+                    anchor="mm",
                 )
 
     card = Image.alpha_composite(card, chrome)
     card = Image.alpha_composite(card, _scanline_layer(dim, period=max(2, scale)))
-    return card.resize((size, size), Image.Resampling.LANCZOS)
+    return card.resize((size, size), RESAMPLE_LANCZOS)
 
 
 def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
@@ -1394,43 +1961,96 @@ def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
         fn(sharp_draw, width, core_color)
 
     if icon_type == "shell":
+
         def _draw(draw, w, col):
-            draw.line([(c - r * 0.7, c - r * 0.6), (c - r * 0.1, c - r * 0.1)], fill=col, width=w)
-            draw.line([(c - r * 0.1, c - r * 0.1), (c - r * 0.7, c + r * 0.4)], fill=col, width=w)
-            draw.line([(c + r * 0.1, c + r * 0.4), (c + r * 0.8, c + r * 0.4)], fill=col, width=w)
+            draw.line(
+                [(c - r * 0.7, c - r * 0.6), (c - r * 0.1, c - r * 0.1)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.1, c - r * 0.1), (c - r * 0.7, c + r * 0.4)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.1, c + r * 0.4), (c + r * 0.8, c + r * 0.4)],
+                fill=col,
+                width=w,
+            )
+
         draw_all(_draw, round(dim * 0.04))
 
     elif icon_type == "about":
+
         def _draw(draw, w, col):
             draw.ellipse([(c - r, c - r), (c + r, c + r)], outline=col, width=w)
-            draw.ellipse([(c - r * 0.15, c - r * 0.6), (c + r * 0.15, c - r * 0.3)], fill=col)
+            draw.ellipse(
+                [(c - r * 0.15, c - r * 0.6), (c + r * 0.15, c - r * 0.3)], fill=col
+            )
             draw.line([(c, c - r * 0.1), (c, c + r * 0.55)], fill=col, width=w)
-            draw.line([(c - r * 0.25, c - r * 0.1), (c, c - r * 0.1)], fill=col, width=w)
-            draw.line([(c - r * 0.3, c + r * 0.55), (c + r * 0.3, c + r * 0.55)], fill=col, width=w)
+            draw.line(
+                [(c - r * 0.25, c - r * 0.1), (c, c - r * 0.1)], fill=col, width=w
+            )
+            draw.line(
+                [(c - r * 0.3, c + r * 0.55), (c + r * 0.3, c + r * 0.55)],
+                fill=col,
+                width=w,
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "exit":
+
         def _draw(draw, w, col):
-            draw.line([(c - r * 0.4, c - r * 0.8), (c + r * 0.6, c - r * 0.8)], fill=col, width=w)
-            draw.line([(c + r * 0.6, c - r * 0.8), (c + r * 0.6, c + r * 0.8)], fill=col, width=w)
-            draw.line([(c + r * 0.6, c + r * 0.8), (c - r * 0.4, c + r * 0.8)], fill=col, width=w)
+            draw.line(
+                [(c - r * 0.4, c - r * 0.8), (c + r * 0.6, c - r * 0.8)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.6, c - r * 0.8), (c + r * 0.6, c + r * 0.8)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.6, c + r * 0.8), (c - r * 0.4, c + r * 0.8)],
+                fill=col,
+                width=w,
+            )
             draw.line([(c - r * 0.7, c), (c + r * 0.2, c)], fill=col, width=w)
             draw.line([(c - r * 0.1, c - r * 0.3), (c + r * 0.2, c)], fill=col, width=w)
             draw.line([(c - r * 0.1, c + r * 0.3), (c + r * 0.2, c)], fill=col, width=w)
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "memtest":
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.85, c - r * 0.45), (c + r * 0.85, c + r * 0.45)], outline=col, width=w)
+            draw.rectangle(
+                [(c - r * 0.85, c - r * 0.45), (c + r * 0.85, c + r * 0.45)],
+                outline=col,
+                width=w,
+            )
             for i in range(-3, 4):
                 px = c + i * (r * 0.22)
-                draw.line([(px, c + r * 0.45), (px, c + r * 0.65)], fill=col, width=max(2, w // 2))
+                draw.line(
+                    [(px, c + r * 0.45), (px, c + r * 0.65)],
+                    fill=col,
+                    width=max(2, w // 2),
+                )
             for i in range(-2, 3):
                 cx = c + i * (r * 0.32)
-                draw.rectangle([(cx - r * 0.1, c - r * 0.25), (cx + r * 0.1, c + r * 0.15)], outline=col, width=max(1, w // 2))
+                draw.rectangle(
+                    [(cx - r * 0.1, c - r * 0.25), (cx + r * 0.1, c + r * 0.15)],
+                    outline=col,
+                    width=max(1, w // 2),
+                )
+
         draw_all(_draw, round(dim * 0.03))
 
     elif icon_type == "mok":
+
         def _draw(draw, w, col):
             pts = [
                 (c, c - r * 0.8),
@@ -1441,74 +2061,203 @@ def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
                 (c - r * 0.7, c - r * 0.5),
             ]
             draw.polygon(pts, outline=col, width=w)
-            draw.ellipse([(c - r * 0.2, c - r * 0.3), (c + r * 0.2, c + r * 0.1)], outline=col, width=max(2, w // 2))
+            draw.ellipse(
+                [(c - r * 0.2, c - r * 0.3), (c + r * 0.2, c + r * 0.1)],
+                outline=col,
+                width=max(2, w // 2),
+            )
             draw.line([(c, c + r * 0.1), (c, c + r * 0.45)], fill=col, width=w)
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "netboot":
+
         def _draw(draw, w, col):
-            draw.ellipse([(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)], outline=col, width=w)
-            draw.ellipse([(c - r * 0.35, c - r * 0.75), (c + r * 0.35, c + r * 0.75)], outline=col, width=max(2, w // 2))
-            draw.line([(c - r * 0.75, c), (c + r * 0.75, c)], fill=col, width=max(2, w // 2))
+            draw.ellipse(
+                [(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)],
+                outline=col,
+                width=w,
+            )
+            draw.ellipse(
+                [(c - r * 0.35, c - r * 0.75), (c + r * 0.35, c + r * 0.75)],
+                outline=col,
+                width=max(2, w // 2),
+            )
+            draw.line(
+                [(c - r * 0.75, c), (c + r * 0.75, c)], fill=col, width=max(2, w // 2)
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "part":
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)], outline=col, width=w)
-            draw.line([(c - r * 0.1, c - r * 0.75), (c - r * 0.1, c + r * 0.75)], fill=col, width=w)
-            draw.line([(c - r * 0.75, c), (c + r * 0.75, c)], fill=col, width=max(2, w // 2))
+            draw.rectangle(
+                [(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)],
+                outline=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.1, c - r * 0.75), (c - r * 0.1, c + r * 0.75)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.75, c), (c + r * 0.75, c)], fill=col, width=max(2, w // 2)
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "rescue":
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.8, c - r * 0.65), (c + r * 0.8, c + r * 0.65)], outline=col, width=w)
-            draw.line([(c - r * 0.3, c - r * 0.65), (c - r * 0.3, c - r * 0.85)], fill=col, width=w)
-            draw.line([(c + r * 0.3, c - r * 0.65), (c + r * 0.3, c - r * 0.85)], fill=col, width=w)
-            draw.line([(c - r * 0.3, c - r * 0.85), (c + r * 0.3, c - r * 0.85)], fill=col, width=w)
+            draw.rectangle(
+                [(c - r * 0.8, c - r * 0.65), (c + r * 0.8, c + r * 0.65)],
+                outline=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.3, c - r * 0.65), (c - r * 0.3, c - r * 0.85)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.3, c - r * 0.65), (c + r * 0.3, c - r * 0.85)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.3, c - r * 0.85), (c + r * 0.3, c - r * 0.85)],
+                fill=col,
+                width=w,
+            )
             draw.line([(c, c - r * 0.35), (c, c + r * 0.35)], fill=col, width=w * 2)
             draw.line([(c - r * 0.35, c), (c + r * 0.35, c)], fill=col, width=w * 2)
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "fwupdate":
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.6, c - r * 0.6), (c + r * 0.6, c + r * 0.6)], outline=col, width=w)
+            draw.rectangle(
+                [(c - r * 0.6, c - r * 0.6), (c + r * 0.6, c + r * 0.6)],
+                outline=col,
+                width=w,
+            )
             draw.line([(c, c + r * 0.35), (c, c - r * 0.35)], fill=col, width=w)
-            draw.line([(c - r * 0.3, c - r * 0.05), (c, c - r * 0.35)], fill=col, width=w)
-            draw.line([(c + r * 0.3, c - r * 0.05), (c, c - r * 0.35)], fill=col, width=w)
+            draw.line(
+                [(c - r * 0.3, c - r * 0.05), (c, c - r * 0.35)], fill=col, width=w
+            )
+            draw.line(
+                [(c + r * 0.3, c - r * 0.05), (c, c - r * 0.35)], fill=col, width=w
+            )
             for off in (-0.35, 0, 0.35):
-                draw.line([(c + off * r, c - r * 0.6), (c + off * r, c - r * 0.8)], fill=col, width=max(2, w // 2))
-                draw.line([(c + off * r, c + r * 0.6), (c + off * r, c + r * 0.8)], fill=col, width=max(2, w // 2))
+                draw.line(
+                    [(c + off * r, c - r * 0.6), (c + off * r, c - r * 0.8)],
+                    fill=col,
+                    width=max(2, w // 2),
+                )
+                draw.line(
+                    [(c + off * r, c + r * 0.6), (c + off * r, c + r * 0.8)],
+                    fill=col,
+                    width=max(2, w // 2),
+                )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "hidden":
+
         def _draw(draw, w, col):
-            draw.arc([(c - r * 0.85, c - r * 0.5), (c + r * 0.85, c + r * 0.5)], 200, 340, fill=col, width=w)
-            draw.arc([(c - r * 0.85, c - r * 0.5), (c + r * 0.85, c + r * 0.5)], 20, 160, fill=col, width=w)
-            draw.ellipse([(c - r * 0.3, c - r * 0.3), (c + r * 0.3, c + r * 0.3)], fill=col)
-            draw.line([(c - r * 0.7, c - r * 0.6), (c + r * 0.7, c + r * 0.6)], fill=col, width=w)
+            draw.arc(
+                [(c - r * 0.85, c - r * 0.5), (c + r * 0.85, c + r * 0.5)],
+                200,
+                340,
+                fill=col,
+                width=w,
+            )
+            draw.arc(
+                [(c - r * 0.85, c - r * 0.5), (c + r * 0.85, c + r * 0.5)],
+                20,
+                160,
+                fill=col,
+                width=w,
+            )
+            draw.ellipse(
+                [(c - r * 0.3, c - r * 0.3), (c + r * 0.3, c + r * 0.3)], fill=col
+            )
+            draw.line(
+                [(c - r * 0.7, c - r * 0.6), (c + r * 0.7, c + r * 0.6)],
+                fill=col,
+                width=w,
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "bootorder":
+
         def _draw(draw, w, col):
-            draw.line([(c - r * 0.35, c + r * 0.6), (c - r * 0.35, c - r * 0.6)], fill=col, width=w)
-            draw.line([(c - r * 0.65, c - r * 0.2), (c - r * 0.35, c - r * 0.6)], fill=col, width=w)
-            draw.line([(c - r * 0.05, c - r * 0.2), (c - r * 0.35, c - r * 0.6)], fill=col, width=w)
-            draw.line([(c + r * 0.35, c - r * 0.6), (c + r * 0.35, c + r * 0.6)], fill=col, width=w)
-            draw.line([(c + r * 0.05, c + r * 0.2), (c + r * 0.35, c + r * 0.6)], fill=col, width=w)
-            draw.line([(c + r * 0.65, c + r * 0.2), (c + r * 0.35, c + r * 0.6)], fill=col, width=w)
+            draw.line(
+                [(c - r * 0.35, c + r * 0.6), (c - r * 0.35, c - r * 0.6)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.65, c - r * 0.2), (c - r * 0.35, c - r * 0.6)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c - r * 0.05, c - r * 0.2), (c - r * 0.35, c - r * 0.6)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.35, c - r * 0.6), (c + r * 0.35, c + r * 0.6)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.05, c + r * 0.2), (c + r * 0.35, c + r * 0.6)],
+                fill=col,
+                width=w,
+            )
+            draw.line(
+                [(c + r * 0.65, c + r * 0.2), (c + r * 0.35, c + r * 0.6)],
+                fill=col,
+                width=w,
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "csr_rotate":
+
         def _draw(draw, w, col):
-            draw.arc([(c - r * 0.7, c - r * 0.7), (c + r * 0.7, c + r * 0.7)], 45, 315, fill=col, width=w)
-            draw.polygon([(c + r * 0.4, c - r * 0.9), (c + r * 0.8, c - r * 0.6), (c + r * 0.3, c - r * 0.4)], fill=col)
+            draw.arc(
+                [(c - r * 0.7, c - r * 0.7), (c + r * 0.7, c + r * 0.7)],
+                45,
+                315,
+                fill=col,
+                width=w,
+            )
+            draw.polygon(
+                [
+                    (c + r * 0.4, c - r * 0.9),
+                    (c + r * 0.8, c - r * 0.6),
+                    (c + r * 0.3, c - r * 0.4),
+                ],
+                fill=col,
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type == "mouse":
         pts = [
-            (c - r * 0.55, c - r * 0.85), (c + r * 0.45, c + r * 0.15),
-            (c - r * 0.02, c + r * 0.18), (c + r * 0.22, c + r * 0.85),
-            (c - r * 0.02, c + r * 0.95), (c - r * 0.26, c + r * 0.3),
+            (c - r * 0.55, c - r * 0.85),
+            (c + r * 0.45, c + r * 0.15),
+            (c - r * 0.02, c + r * 0.18),
+            (c + r * 0.22, c + r * 0.85),
+            (c - r * 0.02, c + r * 0.95),
+            (c - r * 0.26, c + r * 0.3),
             (c - r * 0.55, c + r * 0.55),
         ]
 
@@ -1519,7 +2268,8 @@ def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
         sharp_draw.polygon(pts, fill=core_color)
         sharp_draw.line(
             [(c - r * 0.02, c + r * 0.18), (c + r * 0.22, c + r * 0.85)],
-            fill=accent_red, width=max(2, round(dim * 0.02)),
+            fill=accent_red,
+            width=max(2, round(dim * 0.02)),
         )
 
     elif icon_type in ("arrow_left", "arrow_right"):
@@ -1532,32 +2282,50 @@ def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
                     (c + sign * r * 0.34, c),
                     (c - sign * r * 0.30, c + r * 0.62),
                 ],
-                fill=col, width=w, joint="curve",
+                fill=col,
+                width=w,
+                joint="curve",
             )
             tick = max(2, w // 3)
             for edge in (-1, 1):
                 y = c + edge * r * 0.92
-                draw.line(
-                    [(c - r * 0.55, y), (c - r * 0.25, y)], fill=col, width=tick
-                )
-                draw.line(
-                    [(c + r * 0.55, y), (c + r * 0.25, y)], fill=col, width=tick
-                )
+                draw.line([(c - r * 0.55, y), (c - r * 0.25, y)], fill=col, width=tick)
+                draw.line([(c + r * 0.55, y), (c + r * 0.25, y)], fill=col, width=tick)
+
         draw_all(_draw, round(dim * 0.055))
 
     elif icon_type == "os_unknown":
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)], outline=col, width=w)
-            draw.ellipse([(c - r * 0.3, c - r * 0.55), (c + r * 0.3, c - r * 0.15)], outline=col, width=w)
+            draw.rectangle(
+                [(c - r * 0.75, c - r * 0.75), (c + r * 0.75, c + r * 0.75)],
+                outline=col,
+                width=w,
+            )
+            draw.ellipse(
+                [(c - r * 0.3, c - r * 0.55), (c + r * 0.3, c - r * 0.15)],
+                outline=col,
+                width=w,
+            )
             draw.line([(c, c - r * 0.15), (c, c + r * 0.15)], fill=col, width=w)
-            draw.ellipse([(c - r * 0.1, c + r * 0.35), (c + r * 0.1, c + r * 0.55)], fill=col)
+            draw.ellipse(
+                [(c - r * 0.1, c + r * 0.35), (c + r * 0.1, c + r * 0.55)], fill=col
+            )
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type.startswith("os_"):
         os_name = icon_type[3:].upper()
+        os_font = find_font(None, round(dim * 0.28))
+
         def _draw(draw, w, col):
-            draw.rectangle([(c - r * 0.85, c - r * 0.85), (c + r * 0.85, c + r * 0.85)], outline=col, width=w)
-            draw.text((c, c), os_name[:3], fill=col, anchor="mm", font_size=round(dim * 0.28))
+            draw.rectangle(
+                [(c - r * 0.85, c - r * 0.85), (c + r * 0.85, c + r * 0.85)],
+                outline=col,
+                width=w,
+            )
+            draw.text((c, c), os_name[:3], fill=col, anchor="mm", font=os_font)
+
         draw_all(_draw, round(dim * 0.035))
 
     elif icon_type.startswith("vol_"):
@@ -1567,77 +2335,113 @@ def render_cyber_icon(size: int, icon_type: str) -> Image.Image:
             if v_type == "external":  # USB stick
                 draw.rectangle(
                     [(c - r * 0.42, c - r * 0.30), (c + r * 0.42, c + r * 0.90)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.rectangle(
                     [(c - r * 0.30, c - r * 0.86), (c + r * 0.30, c - r * 0.30)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 for offset in (-0.14, 0.14):
                     draw.line(
-                        [(c + offset * r, c - r * 0.74),
-                         (c + offset * r, c - r * 0.42)], fill=col, width=w)
+                        [
+                            (c + offset * r, c - r * 0.74),
+                            (c + offset * r, c - r * 0.42),
+                        ],
+                        fill=col,
+                        width=w,
+                    )
             elif v_type == "optical":  # disc
                 draw.ellipse(
                     [(c - r * 0.86, c - r * 0.86), (c + r * 0.86, c + r * 0.86)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.ellipse(
                     [(c - r * 0.22, c - r * 0.22), (c + r * 0.22, c + r * 0.22)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.arc(
                     [(c - r * 0.58, c - r * 0.58), (c + r * 0.58, c + r * 0.58)],
-                    210, 285, fill=col, width=max(2, w // 2),
+                    210,
+                    285,
+                    fill=col,
+                    width=max(2, w // 2),
                 )
             elif v_type == "net":  # globe with meridians
                 draw.ellipse(
                     [(c - r * 0.85, c - r * 0.85), (c + r * 0.85, c + r * 0.85)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.ellipse(
                     [(c - r * 0.34, c - r * 0.85), (c + r * 0.34, c + r * 0.85)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
-                draw.line(
-                    [(c - r * 0.85, c), (c + r * 0.85, c)], fill=col, width=w
-                )
+                draw.line([(c - r * 0.85, c), (c + r * 0.85, c)], fill=col, width=w)
             elif v_type == "efi":  # chip with pins
                 draw.rectangle(
                     [(c - r * 0.55, c - r * 0.55), (c + r * 0.55, c + r * 0.55)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 for offset in (-0.30, 0.0, 0.30):
                     draw.line(
-                        [(c + offset * r, c - r * 0.90),
-                         (c + offset * r, c - r * 0.55)], fill=col, width=w)
+                        [
+                            (c + offset * r, c - r * 0.90),
+                            (c + offset * r, c - r * 0.55),
+                        ],
+                        fill=col,
+                        width=w,
+                    )
                     draw.line(
-                        [(c + offset * r, c + r * 0.55),
-                         (c + offset * r, c + r * 0.90)], fill=col, width=w)
+                        [
+                            (c + offset * r, c + r * 0.55),
+                            (c + offset * r, c + r * 0.90),
+                        ],
+                        fill=col,
+                        width=w,
+                    )
                     draw.line(
-                        [(c - r * 0.90, c + offset * r),
-                         (c - r * 0.55, c + offset * r)], fill=col, width=w)
+                        [
+                            (c - r * 0.90, c + offset * r),
+                            (c - r * 0.55, c + offset * r),
+                        ],
+                        fill=col,
+                        width=w,
+                    )
                     draw.line(
-                        [(c + r * 0.55, c + offset * r),
-                         (c + r * 0.90, c + offset * r)], fill=col, width=w)
+                        [
+                            (c + r * 0.55, c + offset * r),
+                            (c + r * 0.90, c + offset * r),
+                        ],
+                        fill=col,
+                        width=w,
+                    )
             else:  # internal drive stack
                 draw.rectangle(
                     [(c - r * 0.85, c - r * 0.62), (c + r * 0.85, c + r * 0.02)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.rectangle(
                     [(c - r * 0.85, c + r * 0.18), (c + r * 0.85, c + r * 0.82)],
-                    outline=col, width=w,
+                    outline=col,
+                    width=w,
                 )
                 draw.ellipse(
                     [(c + r * 0.42, c + r * 0.42), (c + r * 0.62, c + r * 0.62)],
                     fill=col,
                 )
+
         draw_all(_draw, round(dim * 0.055))
 
     glow = glow.filter(ImageFilter.GaussianBlur(max(1, round(dim * 0.014))))
     combined = Image.alpha_composite(glow, sharp)
-    return combined.resize((size, size), Image.Resampling.LANCZOS)
+    return combined.resize((size, size), RESAMPLE_LANCZOS)
 
 
 def ellipsize(draw, text: str, font, max_width: int) -> str:
@@ -1645,9 +2449,7 @@ def ellipsize(draw, text: str, font, max_width: int) -> str:
         return text
     suffix = "…"
     shortened = text
-    while shortened and draw.textlength(
-        shortened + suffix, font=font
-    ) > max_width:
+    while shortened and draw.textlength(shortened + suffix, font=font) > max_width:
         shortened = shortened[:-1]
     return shortened + suffix
 
@@ -1663,8 +2465,8 @@ def _frame_bbox(img) -> tuple[int, int, int, int] | None:
     luminance = rgba.convert("L").point(lambda v: 255 if v > 90 else 0)
     opaque = rgba.getchannel("A").point(lambda v: 255 if v > 128 else 0)
     bright = ImageChops.multiply(luminance, opaque)
-    rows = list(bright.resize((1, bright.height), Image.Resampling.BOX).tobytes())
-    cols = list(bright.resize((bright.width, 1), Image.Resampling.BOX).tobytes())
+    rows = list(bright.resize((1, bright.height), RESAMPLE_BOX).tobytes())
+    cols = list(bright.resize((bright.width, 1), RESAMPLE_BOX).tobytes())
     line_rows = [y for y, v in enumerate(rows) if v >= 255 * 0.25]
     line_cols = [x for x, v in enumerate(cols) if v >= 255 * 0.25]
     if len(line_rows) >= 2 and len(line_cols) >= 2:
@@ -1675,8 +2477,16 @@ def _frame_bbox(img) -> tuple[int, int, int, int] | None:
 # One frame for every tool tile, drawn by the builder so all of them match to the
 # pixel: thin outline, thick corner brackets and thin inner corners (the look of
 # bios.png). Fractions of the tile size.
-TOOL_FRAME = {"inset": 0.03, "line": 0.005, "bracket": 0.018, "bracket_len": 0.11,
-              "inner_gap": 0.026, "inner_len": 0.075, "band": 0.07, "radius": 0.025}
+TOOL_FRAME = {
+    "inset": 0.03,
+    "line": 0.005,
+    "bracket": 0.018,
+    "bracket_len": 0.11,
+    "inner_gap": 0.026,
+    "inner_len": 0.075,
+    "band": 0.07,
+    "radius": 0.025,
+}
 TOOL_CARD_FILL = (5, 5, 7, 255)
 TOOL_FRAME_COLOR = (236, 236, 236, 255)
 
@@ -1692,27 +2502,49 @@ def tool_card(image, size: int):
     work = size * 4
     f = {key: max(1, round(work * value)) for key, value in TOOL_FRAME.items()}
     body = Image.new("RGBA", (work, work), TOOL_CARD_FILL)
-    body.alpha_composite(art.resize((work, work), Image.Resampling.LANCZOS))
+    body.alpha_composite(art.resize((work, work), RESAMPLE_LANCZOS))
     draw = ImageDraw.Draw(body)
     band = f["band"]
-    for rect in ((0, 0, work, band), (0, work - band, work, work), (0, 0, band, work), (work - band, 0, work, work)):
-        draw.rectangle(rect, fill=TOOL_CARD_FILL)   # the artwork's own frame goes away
+    for rect in (
+        (0, 0, work, band),
+        (0, work - band, work, work),
+        (0, 0, band, work),
+        (work - band, 0, work, work),
+    ):
+        draw.rectangle(rect, fill=TOOL_CARD_FILL)  # the artwork's own frame goes away
     i, last = f["inset"], work - 1 - f["inset"]
     draw.rectangle((i, i, last, last), outline=TOOL_FRAME_COLOR, width=f["line"])
-    t, length, gap, inner = f["bracket"], f["bracket_len"], f["inner_gap"], f["inner_len"]
-    for x, y, sx, sy in ((i, i, 1, 1), (last, i, -1, 1), (i, last, 1, -1), (last, last, -1, -1)):
+    t, length, gap, inner = (
+        f["bracket"],
+        f["bracket_len"],
+        f["inner_gap"],
+        f["inner_len"],
+    )
+    for x, y, sx, sy in (
+        (i, i, 1, 1),
+        (last, i, -1, 1),
+        (i, last, 1, -1),
+        (last, last, -1, -1),
+    ):
+
         def rect(x0, y0, x1, y1):
-            draw.rectangle((min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), fill=TOOL_FRAME_COLOR)
-        rect(x, y, x + sx * length, y + sy * t)                # thick corner bracket
+            draw.rectangle(
+                (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)),
+                fill=TOOL_FRAME_COLOR,
+            )
+
+        rect(x, y, x + sx * length, y + sy * t)  # thick corner bracket
         rect(x, y, x + sx * t, y + sy * length)
-        gx, gy = x + sx * gap, y + sy * gap                    # thin inner corner
+        gx, gy = x + sx * gap, y + sy * gap  # thin inner corner
         rect(gx, gy, gx + sx * inner, gy + sy * f["line"])
         rect(gx, gy, gx + sx * f["line"], gy + sy * inner)
     mask = Image.new("L", (work, work), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, work - 1, work - 1), radius=f["radius"], fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, work - 1, work - 1), radius=f["radius"], fill=255
+    )
     card = Image.new("RGBA", (work, work), (0, 0, 0, 0))
     card.paste(body, (0, 0), mask)
-    return card.resize((size, size), Image.Resampling.LANCZOS)
+    return card.resize((size, size), RESAMPLE_LANCZOS)
 
 
 def load_ai_icon(name: str, size: int) -> "Image.Image | None":
@@ -1746,7 +2578,7 @@ def load_ai_icon(name: str, size: int) -> "Image.Image | None":
 
     # Work at 4× resolution for clean antialiased edges
     work_size = size * 4
-    img = img.resize((work_size, work_size), Image.Resampling.LANCZOS)
+    img = img.resize((work_size, work_size), RESAMPLE_LANCZOS)
 
     # Flood-fill background removal from all 4 corners
     pixels = img.load()
@@ -1755,8 +2587,10 @@ def load_ai_icon(name: str, size: int) -> "Image.Image | None":
 
     # Determine background color from corner average
     corner_samples = [
-        pixels[1, 1], pixels[ww - 2, 1],
-        pixels[1, hh - 2], pixels[ww - 2, hh - 2],
+        pixels[1, 1],
+        pixels[ww - 2, 1],
+        pixels[1, hh - 2],
+        pixels[ww - 2, hh - 2],
     ]
     avg_lum = sum(
         (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) for c in corner_samples
@@ -1816,7 +2650,7 @@ def load_ai_icon(name: str, size: int) -> "Image.Image | None":
     # a solid card body, like the painted cards (the flood fill may have eaten it)
     card = Image.new("RGBA", img.size, (5, 5, 7, 255))
     card.alpha_composite(img)
-    return card.resize((size, size), Image.Resampling.LANCZOS)
+    return card.resize((size, size), RESAMPLE_LANCZOS)
 
 
 def recolor_accent(image, accent: tuple[int, int, int]):
@@ -1850,8 +2684,12 @@ def recolor_accent(image, accent: tuple[int, int, int]):
 SKIN_ART_SCALE = 0.84
 # The original theme's HUD texts, used when its baked overlay is switched off.
 GHOUL_HUD = Skin(
-    name=THEME_NAME, art=Path("background.png"), accent=DEFAULT_ACCENT,
-    title="GHOUL_CORE_v2.6", kanji="死神核", tagline="[ 1000 - 7 = ??? ]",
+    name=THEME_NAME,
+    art=Path("background.png"),
+    accent=DEFAULT_ACCENT,
+    title="GHOUL_CORE_v2.6",
+    kanji="死神核",
+    tagline="[ 1000 - 7 = ??? ]",
 )
 
 
@@ -1865,8 +2703,8 @@ def _pin_art_to_corners(base, scale: float = SKIN_ART_SCALE):
     width, height = base.size
     half = width // 2
     size = (round(half * scale), round(height * scale))
-    left = base.crop((0, 0, half, height)).resize(size, Image.Resampling.LANCZOS)
-    right = base.crop((half, 0, width, height)).resize(size, Image.Resampling.LANCZOS)
+    left = base.crop((0, 0, half, height)).resize(size, RESAMPLE_LANCZOS)
+    right = base.crop((half, 0, width, height)).resize(size, RESAMPLE_LANCZOS)
     pinned = Image.new("RGBA", base.size, (0, 0, 0, 255))
     pinned.alpha_composite(left, (0, height - size[1]))
     pinned.alpha_composite(right, (width - size[0], 0))
@@ -1886,9 +2724,7 @@ def _darken_ui_zones(base, strength: float = 1.0):
     draw.rectangle((0, 0, 96, 29), fill=level(60))  # hardware readout
     draw.rectangle((25, 29, 167, 76), fill=level(55))  # OS cards
     draw.rectangle((48, 76, 144, 108), fill=level(80))  # tool row + nav bar
-    mask = mask.filter(ImageFilter.GaussianBlur(6)).resize(
-        base.size, Image.Resampling.BICUBIC
-    )
+    mask = mask.filter(ImageFilter.GaussianBlur(6)).resize(base.size, RESAMPLE_BICUBIC)
     alpha = base.getchannel("A")
     dimmed = ImageChops.multiply(
         base.convert("RGB"), Image.merge("RGB", (mask, mask, mask))
@@ -1930,11 +2766,15 @@ def _draw_skin_hud(
     plate_draw = ImageDraw.Draw(plate)
     tagline_w = title_font.getlength(tagline) / sx if tagline else 0
     if tagline_w:
-        plate_draw.rectangle((pt(3726 - tagline_w, 24), pt(3790, 104)), fill=(0, 0, 0, 200))
+        plate_draw.rectangle(
+            (pt(3726 - tagline_w, 24), pt(3790, 104)), fill=(0, 0, 0, 200)
+        )
     if kanji:
         kanji_end = 200 + 92 * len(kanji) + 90
         plate_draw.rectangle((pt(3680, 150), pt(3800, kanji_end)), fill=(0, 0, 0, 180))
-    canvas.alpha_composite(plate.filter(ImageFilter.GaussianBlur(max(2, round(14 * sx)))))
+    canvas.alpha_composite(
+        plate.filter(ImageFilter.GaussianBlur(max(2, round(14 * sx))))
+    )
 
     draw = ImageDraw.Draw(canvas)
     small_font = find_font(font_path, max(12, round(26 * sy)))
@@ -1963,7 +2803,10 @@ def _draw_skin_hud(
         # Corner brackets framing the whole screen.
         arm = 90
         for cx, cy, hx, vy in (
-            (40, 40, 1, 1), (3800, 40, -1, 1), (40, 2120, 1, -1), (3800, 2120, -1, -1)
+            (40, 40, 1, 1),
+            (3800, 40, -1, 1),
+            (40, 2120, 1, -1),
+            (3800, 2120, -1, -1),
         ):
             draw.line((pt(cx, cy), pt(cx + hx * arm, cy)), fill=grey, width=line)
             draw.line((pt(cx, cy), pt(cx, cy + vy * arm)), fill=grey, width=line)
@@ -1991,7 +2834,8 @@ def hud_text_lines(hardware: HardwareInfo, options: Mapping) -> list[str]:
     }
     lines = (
         [rows[key] for key in HARDWARE_LINES if key in options["hud.hardware_lines"]]
-        if options["hud.hardware"] else []
+        if options["hud.hardware"]
+        else []
     )
     return [*lines, *options["hud.custom_lines"]][:9]
 
@@ -2027,8 +2871,11 @@ def render_background(
     opts = dict(options) if options is not None else default_options()
     target_w, target_h = resolution.width, resolution.height
     accent = (
-        parse_hex_color(opts["hud.accent"]) if opts["hud.accent"]
-        else skin.accent if skin else DEFAULT_ACCENT
+        parse_hex_color(opts["hud.accent"])
+        if opts["hud.accent"]
+        else skin.accent
+        if skin
+        else DEFAULT_ACCENT
     )
     accent_hex = "#{:02X}{:02X}{:02X}".format(*accent)
 
@@ -2038,7 +2885,7 @@ def render_background(
             base = ImageOps.fit(
                 ImageOps.exif_transpose(image).convert("RGBA"),
                 (target_w, target_h),
-                Image.Resampling.LANCZOS,
+                RESAMPLE_LANCZOS,
             )
     except (OSError, ValueError) as exc:
         raise ThemeError(f"cannot open background {source}: {exc}") from exc
@@ -2065,7 +2912,7 @@ def render_background(
                 overlay_rgba = ImageOps.fit(
                     ImageOps.exif_transpose(ov).convert("RGBA"),
                     (target_w, target_h),
-                    Image.Resampling.LANCZOS,
+                    RESAMPLE_LANCZOS,
                 )
                 canvas.alpha_composite(overlay_rgba)
         except (OSError, ValueError):
@@ -2090,7 +2937,9 @@ def render_background(
             fill="#E4E4E4",
         )
         if skin is not None or overlay_path is None:
-            draw.text((round(104 * scale_w), y), ">", font=hud_font, fill=(140, 140, 146))
+            draw.text(
+                (round(104 * scale_w), y), ">", font=hud_font, fill=(140, 140, 146)
+            )
 
     # Active typing line with a glowing accent cursor
     if opts["hud.status_line"]:
@@ -2101,7 +2950,12 @@ def render_background(
         cur_h = max(16, round(24 * scale_h))
         cur_w = max(10, round(16 * scale_w))
         draw.rectangle(
-            (x_start + c_len + 8, c_y + 4, x_start + c_len + 8 + cur_w, c_y + 4 + cur_h),
+            (
+                x_start + c_len + 8,
+                c_y + 4,
+                x_start + c_len + 8 + cur_w,
+                c_y + 4 + cur_h,
+            ),
             fill=accent_hex,
         )
 
@@ -2112,7 +2966,7 @@ def render_background(
                 effect_rgba = ImageOps.fit(
                     ImageOps.exif_transpose(ef).convert("RGBA"),
                     (target_w, target_h),
-                    Image.Resampling.LANCZOS,
+                    RESAMPLE_LANCZOS,
                 )
                 # Boost brightness so the subtle noise is visible
                 effect_boosted = ImageEnhance.Brightness(effect_rgba).enhance(3.5)
@@ -2176,8 +3030,8 @@ def render_background(
 # builder finds that number, paints it out and draws the right one for this
 # PC (or none), in the same place, size, weight and colour.
 
-_NUMBER_PROBE = 512       # detection runs on a copy of this size
-_NUMBER_INK = 150         # max channel above this counts as ink
+_NUMBER_PROBE = 512  # detection runs on a copy of this size
+_NUMBER_INK = 150  # max channel above this counts as ink
 _NUMBER_CACHE: dict[tuple, "CardNumber | None"] = {}
 
 
@@ -2186,9 +3040,9 @@ class CardNumber:
     box: tuple[float, float, float, float]  # x0, y0, x1, y1 as fractions of the card
     colour: tuple[int, int, int]
     background: tuple[int, int, int]
-    stroke: float                           # stroke width / digit height
+    stroke: float  # stroke width / digit height
     glow: bool
-    ink: int = _NUMBER_INK                  # brightness threshold that isolated the digits
+    ink: int = _NUMBER_INK  # brightness threshold that isolated the digits
 
 
 def _ink_components(pixels, width: int, height: int, threshold: int):
@@ -2225,8 +3079,8 @@ def _card_interior(rgb) -> tuple[int, int, int, int]:
     """Bounding box of the dark card body (skips white page margins)."""
     width, height = rgb.size
     dark = rgb.convert("L").point(lambda v: 255 if v < 70 else 0)
-    rows = list(dark.resize((1, height), Image.Resampling.BOX).tobytes())
-    cols = list(dark.resize((width, 1), Image.Resampling.BOX).tobytes())
+    rows = list(dark.resize((1, height), RESAMPLE_BOX).tobytes())
+    cols = list(dark.resize((width, 1), RESAMPLE_BOX).tobytes())
     ys = [y for y, v in enumerate(rows) if v > 255 * 0.4] or [0, height - 1]
     xs = [x for x, v in enumerate(cols) if v > 255 * 0.4] or [0, width - 1]
     return xs[0], ys[0], xs[-1] + 1, ys[-1] + 1
@@ -2235,14 +3089,14 @@ def _card_interior(rgb) -> tuple[int, int, int, int]:
 def detect_card_number(image) -> CardNumber | None:
     """Find the baked-in index number in the bottom-left corner of a card."""
     _require_pillow()
-    rgb = image.convert("RGB").resize((_NUMBER_PROBE, _NUMBER_PROBE), Image.Resampling.BILINEAR)
+    rgb = image.convert("RGB").resize((_NUMBER_PROBE, _NUMBER_PROBE), RESAMPLE_BILINEAR)
     left, top, right, bottom = _card_interior(rgb)
     card_w, card_h = right - left, bottom - top
     rx0, ry0 = left, top + round(card_h * 0.72)
     rx1, ry1 = left + round(card_w * 0.38), bottom
     roi = rgb.crop((rx0, ry0, rx1, ry1))
     raw = roi.tobytes()
-    pixels = [tuple(raw[i:i + 3]) for i in range(0, len(raw), 3)]
+    pixels = [tuple(raw[i : i + 3]) for i in range(0, len(raw), 3)]
     # dim digits need a lower threshold, glowing ones a higher one
     for threshold in (_NUMBER_INK, 110, 190, 225):
         found = _find_number(pixels, roi.size, (rx0, ry0), card_h, threshold)
@@ -2261,18 +3115,27 @@ def _find_number(pixels, roi_size, origin, card_h, threshold) -> CardNumber | No
         if card_h * 0.02 <= gh <= card_h * 0.085 and gh * 0.12 <= gw <= gh * 1.0:
             glyphs.append((x0, y0, x1, y1))
     # the slash inside a slashed zero is its own blob: drop nested ones
-    glyphs = [g for g in glyphs if not any(
-        o != g and o[0] <= g[0] and o[1] <= g[1] and o[2] >= g[2] and o[3] >= g[3] for o in glyphs)]
+    glyphs = [
+        g
+        for g in glyphs
+        if not any(
+            o != g and o[0] <= g[0] and o[1] <= g[1] and o[2] >= g[2] and o[3] >= g[3]
+            for o in glyphs
+        )
+    ]
     glyphs.sort()
     best = None
     for i, first in enumerate(glyphs):
         chain = [first]
-        for g in glyphs[i + 1:]:
+        for g in glyphs[i + 1 :]:
             last = chain[-1]
             gh = last[3] - last[1]
             gap = g[0] - last[2]
-            if (abs(g[1] - last[1]) <= gh * 0.2 and abs((g[3] - g[1]) - gh) <= gh * 0.2
-                    and -gh * 0.1 <= gap <= gh * 0.8):
+            if (
+                abs(g[1] - last[1]) <= gh * 0.2
+                and abs((g[3] - g[1]) - gh) <= gh * 0.2
+                and -gh * 0.1 <= gap <= gh * 0.8
+            ):
                 chain.append(g)
             elif g[0] > last[2] + gh:
                 break
@@ -2286,9 +3149,16 @@ def _find_number(pixels, roi_size, origin, card_h, threshold) -> CardNumber | No
     bx0, by0 = min(g[0] for g in chain), min(g[1] for g in chain)
     bx1, by1 = max(g[2] for g in chain), max(g[3] for g in chain)
     digit_h = by1 - by0
-    inked = [pixels[y * rw + x] for y in range(by0, by1) for x in range(bx0, bx1) if ink[y * rw + x]]
+    inked = [
+        pixels[y * rw + x]
+        for y in range(by0, by1)
+        for x in range(bx0, bx1)
+        if ink[y * rw + x]
+    ]
     peak = max(max(p[:3]) for p in inked)
-    strong = sorted((p for p in inked if max(p[:3]) >= peak * 0.8), key=lambda p: sum(p[:3]))
+    strong = sorted(
+        (p for p in inked if max(p[:3]) >= peak * 0.8), key=lambda p: sum(p[:3])
+    )
     colour = tuple(strong[len(strong) // 2][:3])
     # background: dark end of a wide ring around the number
     pad = max(2, round(digit_h * 1.2))
@@ -2300,11 +3170,15 @@ def _find_number(pixels, roi_size, origin, card_h, threshold) -> CardNumber | No
     ]
     ring.sort(key=lambda p: sum(p[:3]))
     background = tuple(ring[len(ring) // 10][:3]) if ring else (0, 0, 0)
-    near = [pixels[y * rw + x]
-            for y in range(max(0, by0 - 2), min(rh, by1 + 2))
-            for x in range(max(0, bx0 - 2), min(rw, bx1 + 2)) if not ink[y * rw + x]]
+    near = [
+        pixels[y * rw + x]
+        for y in range(max(0, by0 - 2), min(rh, by1 + 2))
+        for x in range(max(0, bx0 - 2), min(rw, bx1 + 2))
+        if not ink[y * rw + x]
+    ]
     glow = threshold > _NUMBER_INK or (
-        bool(near) and sum(max(p[:3]) for p in near) / len(near) > max(background) + 40)
+        bool(near) and sum(max(p[:3]) for p in near) / len(near) > max(background) + 40
+    )
     # stroke: first ink run on the middle row of the first digit
     first = chain[0]
     mid = (first[1] + first[3]) // 2
@@ -2316,7 +3190,12 @@ def _find_number(pixels, roi_size, origin, card_h, threshold) -> CardNumber | No
             break
     scale = _NUMBER_PROBE
     return CardNumber(
-        box=((rx0 + bx0) / scale, (ry0 + by0) / scale, (rx0 + bx1) / scale, (ry0 + by1) / scale),
+        box=(
+            (rx0 + bx0) / scale,
+            (ry0 + by0) / scale,
+            (rx0 + bx1) / scale,
+            (ry0 + by1) / scale,
+        ),
         colour=colour,
         background=background,
         stroke=min(run / digit_h, 0.14 if glow else 0.25) if digit_h else 0.1,
@@ -2345,8 +3224,9 @@ def _first_run(mask, width: int, height: int) -> int:
     return run
 
 
-def apply_card_number(image, info: CardNumber | None, number: int | None,
-                      font_path: Path | None = None):
+def apply_card_number(
+    image, info: CardNumber | None, number: int | None, font_path: Path | None = None
+):
     """Paint out the baked-in number and draw ``number`` (or nothing) instead."""
     if info is None:
         return image
@@ -2360,8 +3240,12 @@ def apply_card_number(image, info: CardNumber | None, number: int | None,
     image = image.convert("RGBA" if "A" in mode or mode == "P" else "RGB")
     digit_h = y1 - y0
     pad = digit_h * (0.9 if info.glow else 0.35)
-    rect = (max(0, round(x0 - pad)), max(0, round(y0 - pad)),
-            min(size_w, round(x1 + pad)), min(size_h, round(y1 + pad)))
+    rect = (
+        max(0, round(x0 - pad)),
+        max(0, round(y0 - pad)),
+        min(size_w, round(x1 + pad)),
+        min(size_h, round(y1 + pad)),
+    )
     if rect[2] <= rect[0] or rect[3] <= rect[1]:
         return image.convert(mode)
     region = image.crop(rect).convert("RGB")
@@ -2372,8 +3256,14 @@ def apply_card_number(image, info: CardNumber | None, number: int | None,
     mask = brightest.point(lambda v: 255 if v < keep else 0)
     grow = max(1, round(digit_h * 0.08))
     ImageDraw.Draw(mask).rectangle(
-        (round(x0) - rect[0] - grow, round(y0) - rect[1] - grow,
-         round(x1) - rect[0] + grow, round(y1) - rect[1] + grow), fill=255)
+        (
+            round(x0) - rect[0] - grow,
+            round(y0) - rect[1] - grow,
+            round(x1) - rect[0] + grow,
+            round(y1) - rect[1] + grow,
+        ),
+        fill=255,
+    )
     image.paste(info.background + ((255,) if image.mode == "RGBA" else ()), rect, mask)
     if number is None:
         return image.convert(mode)
@@ -2382,38 +3272,60 @@ def apply_card_number(image, info: CardNumber | None, number: int | None,
     text = f"{number:02d}"
     probe = find_font(font_path, 100)
     zero = probe.getbbox("0")
-    font = find_font(font_path, max(6, round(100 * digit_h / max(1, zero[3] - zero[1]))))
+    font = find_font(
+        font_path, max(6, round(100 * digit_h / max(1, zero[3] - zero[1])))
+    )
     box = font.getbbox(text)
     # match the original weight: thicken the font by the missing stroke
     sample = Image.new("L", (box[2] + 4, box[3] + 4), 0)
     ImageDraw.Draw(sample).text((2 - box[0], 2), "0", font=font, fill=255)
     natural = _first_run(sample, *sample.size)
-    extra = max(0, min(round(digit_h * 0.2), round((info.stroke * digit_h - natural) / 2)))
+    extra = max(
+        0, min(round(digit_h * 0.2), round((info.stroke * digit_h - natural) / 2))
+    )
     pos = (round(x0) - box[0], round(y1) - box[3])
     if info.glow:
         layer = Image.new("RGB", image.size, (0, 0, 0))
-        ImageDraw.Draw(layer).text(pos, text, font=font, fill=info.colour,
-                                   stroke_width=extra + max(1, round(digit_h * 0.08)),
-                                   stroke_fill=info.colour)
+        ImageDraw.Draw(layer).text(
+            pos,
+            text,
+            font=font,
+            fill=info.colour,
+            stroke_width=extra + max(1, round(digit_h * 0.08)),
+            stroke_fill=info.colour,
+        )
         layer = layer.filter(ImageFilter.GaussianBlur(max(1, digit_h * 0.35)))
         glowed = ImageChops.screen(image.convert("RGB"), layer)
         if image.mode == "RGBA":
             glowed.putalpha(image.getchannel("A"))
         image = glowed
-    ImageDraw.Draw(image).text(pos, text, font=font, fill=info.colour + ((255,) if image.mode == "RGBA" else ()),
-                               stroke_width=extra, stroke_fill=info.colour)
+    ImageDraw.Draw(image).text(
+        pos,
+        text,
+        font=font,
+        fill=info.colour + ((255,) if image.mode == "RGBA" else ()),
+        stroke_width=extra,
+        stroke_fill=info.colour,
+    )
     return image.convert(mode)
 
 
-def detect_systems(runner: Callable[..., subprocess.CompletedProcess[str]] | None = None) -> tuple[str, ...]:
+def detect_systems(
+    runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+) -> tuple[str, ...]:
     """Best-effort guess of the systems on this PC, as NUMBERED_CARDS keys."""
     found: list[str] = []
     if sys.platform == "win32":
         return ("win_dev",)
     try:
         result = (runner or run_command)(("efibootmgr",), check=False)
-        windows = len(re.findall(r"^Boot[0-9A-Fa-f]{4}\*?\s+Windows Boot Manager",
-                                 result.stdout or "", re.MULTILINE))
+        windows = len(
+            re.findall(
+                r"^Boot[0-9A-Fa-f]{4}\*?\s+Windows Boot Manager",
+                result.stdout or "",
+                re.MULTILINE,
+            )
+        )
         found += ["win_dev", "win_game"][:windows]
     except (OSError, subprocess.SubprocessError, TypeError):
         pass
@@ -2430,12 +3342,18 @@ def detect_systems(runner: Callable[..., subprocess.CompletedProcess[str]] | Non
 def auto_card_order(options: Mapping, detected: Sequence[str] = ()) -> tuple[str, ...]:
     """Menu entries first, then systems found on this PC, then the rest."""
     wanted = [e["card"] for e in options["entries"] if not e.get("disabled")]
-    return tuple(dict.fromkeys(
-        card for card in (*wanted, *detected, *NUMBERED_CARDS) if card in NUMBERED_CARDS
-    ))
+    return tuple(
+        dict.fromkeys(
+            card
+            for card in (*wanted, *detected, *NUMBERED_CARDS)
+            if card in NUMBERED_CARDS
+        )
+    )
 
 
-def card_numbers(options: Mapping, detected: Sequence[str] | None = None) -> dict[str, int]:
+def card_numbers(
+    options: Mapping, detected: Sequence[str] | None = None
+) -> dict[str, int]:
     """Card key -> number shown on it. Cards left out get no number."""
     if not options["cards.numbers"]:
         return {}
@@ -2449,23 +3367,53 @@ def card_numbers(options: Mapping, detected: Sequence[str] | None = None) -> dic
 
 # Tool icon file per rEFInd showtools token; "always" tools appear on every PC.
 PREVIEW_TOOL_ICONS = {
-    "firmware": "tool_firmware", "reboot": "func_reset", "shutdown": "func_shutdown",
-    "about": "func_about", "exit": "func_exit", "bootorder": "func_bootorder",
-    "hidden_tags": "func_hidden", "shell": "tool_shell", "memtest": "tool_memtest",
-    "gdisk": "tool_part", "gptsync": "tool_part", "netboot": "tool_netboot",
-    "mok_tool": "tool_mok_tool", "fwupdate": "tool_fwupdate", "install": "func_install",
-    "apple_recovery": "tool_apple_rescue", "windows_recovery": "tool_windows_rescue",
+    "firmware": "tool_firmware",
+    "reboot": "func_reset",
+    "shutdown": "func_shutdown",
+    "about": "func_about",
+    "exit": "func_exit",
+    "bootorder": "func_bootorder",
+    "hidden_tags": "func_hidden",
+    "shell": "tool_shell",
+    "memtest": "tool_memtest",
+    "gdisk": "tool_part",
+    "gptsync": "tool_part",
+    "netboot": "tool_netboot",
+    "mok_tool": "tool_mok_tool",
+    "fwupdate": "tool_fwupdate",
+    "install": "func_install",
+    "apple_recovery": "tool_apple_rescue",
+    "windows_recovery": "tool_windows_rescue",
     "csr_rotate": "func_csr_rotate",
 }
 # rEFInd tool -> ai_icons/<name> artwork (what build_theme uses for it)
 PREVIEW_TOOL_ART = {
-    "reboot": "reboot", "about": "about", "exit": "exit", "bootorder": "bootorder",
-    "hidden_tags": "hidden", "shell": "shell", "memtest": "memtest", "gdisk": "part",
-    "gptsync": "part", "netboot": "netboot", "mok_tool": "mok", "fwupdate": "fwupdate",
-    "install": "install", "apple_recovery": "rescue", "windows_recovery": "rescue",
+    "reboot": "reboot",
+    "about": "about",
+    "exit": "exit",
+    "bootorder": "bootorder",
+    "hidden_tags": "hidden",
+    "shell": "shell",
+    "memtest": "memtest",
+    "gdisk": "part",
+    "gptsync": "part",
+    "netboot": "netboot",
+    "mok_tool": "mok",
+    "fwupdate": "fwupdate",
+    "install": "install",
+    "apple_recovery": "rescue",
+    "windows_recovery": "rescue",
     "csr_rotate": "csr_rotate",
 }
-PREVIEW_ALWAYS_TOOLS = ("firmware", "reboot", "shutdown", "about", "exit", "bootorder", "hidden_tags")
+PREVIEW_ALWAYS_TOOLS = (
+    "firmware",
+    "reboot",
+    "shutdown",
+    "about",
+    "exit",
+    "bootorder",
+    "hidden_tags",
+)
 _PREVIEW_CACHE: dict[tuple, object] = {}
 
 
@@ -2505,8 +3453,11 @@ def render_preview(
     big, small = icon_geometry(options, real)
     big_px, small_px = max(24, round(big * scale)), max(12, round(small * scale))
     accent = (
-        parse_hex_color(options["hud.accent"]) if options["hud.accent"]
-        else skin.accent if skin else DEFAULT_ACCENT
+        parse_hex_color(options["hud.accent"])
+        if options["hud.accent"]
+        else skin.accent
+        if skin
+        else DEFAULT_ACCENT
     )
 
     if "banner" in options["refind.hideui"]:
@@ -2515,10 +3466,12 @@ def render_preview(
         canvas = render_background(
             skin.art if skin else assets["background"],
             preview,
-            hardware or HardwareInfo(cpu="Your CPU", ram="32 GB", gpu="Your GPU", nvme="2 TB"),
+            hardware
+            or HardwareInfo(cpu="Your CPU", ram="32 GB", gpu="Your GPU", nvme="2 TB"),
             overlay_path=(
                 assets.get("background_overlay")
-                if skin is None and options["hud.ghoul_overlay"] else None
+                if skin is None and options["hud.ghoul_overlay"]
+                else None
             ),
             effect_path=assets.get("background_effect"),
             skin=skin,
@@ -2528,15 +3481,26 @@ def render_preview(
     def tint(image):
         return recolor_accent(image, accent) if accent != DEFAULT_ACCENT else image
 
-    cards = [("cachyos", assets["selection_item_linux"]), ("win_dev", assets["selection_item_windev"]),
-             ("win_game", assets["selection_item_wingame"])]
-    entry_card = {"cachyos": "selection_item_linux", "win_dev": "selection_item_windev",
-                  "win_game": "selection_item_wingame"}
+    cards = [
+        ("cachyos", assets["selection_item_linux"]),
+        ("win_dev", assets["selection_item_windev"]),
+        ("win_game", assets["selection_item_wingame"]),
+    ]
+    entry_card = {
+        "cachyos": "selection_item_linux",
+        "win_dev": "selection_item_windev",
+        "win_game": "selection_item_wingame",
+    }
     if "card_linux" in assets:
         entry_card["linux"] = "card_linux"
     for entry in options["entries"]:
         if not entry["disabled"]:
-            cards.append((entry["card"], assets[entry_card.get(entry["card"], "selection_item_windev")]))
+            cards.append(
+                (
+                    entry["card"],
+                    assets[entry_card.get(entry["card"], "selection_item_windev")],
+                )
+            )
     if options["refind.max_tags"]:
         cards = cards[: options["refind.max_tags"]]
     if "systems" not in _PREVIEW_CACHE:
@@ -2548,31 +3512,46 @@ def render_preview(
     pitch = big_px * 1.135
     left = (preview.width - pitch * (len(cards) - 1)) / 2
     row_y = preview.height * 0.5
-    frame = tint(render_cyber_selection_frame(
-        assets["selection_box"], round(big_px * options["layout.selection_scale"])
-    ))
+    frame = tint(
+        render_cyber_selection_frame(
+            assets["selection_box"], round(big_px * options["layout.selection_scale"])
+        )
+    )
     for index, (card_key, card_path) in enumerate(cards):
         cx = left + index * pitch
         if index == 0:
-            canvas.alpha_composite(frame, (round(cx - frame.width / 2), round(row_y - frame.height / 2)))
+            canvas.alpha_composite(
+                frame, (round(cx - frame.width / 2), round(row_y - frame.height / 2))
+            )
         number = numbers.get(card_key)
         key = ("numbered", str(card_path), card_path.stat().st_mtime, big_px, number)
         if key not in _PREVIEW_CACHE:
             _PREVIEW_CACHE[key] = apply_card_number(
-                _cached_asset(card_path, big_px), card_number_for(card_path), number)
+                _cached_asset(card_path, big_px), card_number_for(card_path), number
+            )
         card = _PREVIEW_CACHE[key]
         if skin is None or skin.art.parent not in card_path.parents:
             card = tint(card)  # the build recolours inherited cards, not a skin's own
-        canvas.alpha_composite(card, (round(cx - big_px / 2), round(row_y - big_px / 2)))
+        canvas.alpha_composite(
+            card, (round(cx - big_px / 2), round(row_y - big_px / 2))
+        )
 
     if more and options["layout.scroll_arrows"]:
         arrow_px = small_px
         # the row starts unscrolled, so rEFInd shows only the right arrow
-        for name, x in (("arrow_right", left + pitch * (len(cards) - 1) + big_px / 2 + arrow_px * 0.1),):
-            arrow = render_cyber_icon(arrow_px, name)   # as in the build
+        for name, x in (
+            (
+                "arrow_right",
+                left + pitch * (len(cards) - 1) + big_px / 2 + arrow_px * 0.1,
+            ),
+        ):
+            arrow = render_cyber_icon(arrow_px, name)  # as in the build
             canvas.alpha_composite(tint(arrow), (round(x), round(row_y - arrow_px / 2)))
-    tools = [t for t in shown_tools(options)
-             if t in PREVIEW_ALWAYS_TOOLS or t in options["refind.extra_tools"]]
+    tools = [
+        t
+        for t in shown_tools(options)
+        if t in PREVIEW_ALWAYS_TOOLS or t in options["refind.extra_tools"]
+    ]
     tool_pitch = small_px * 1.37
     tool_left = (preview.width - tool_pitch * (len(tools) - 1)) / 2
     for index, tool in enumerate(tools):
@@ -2587,12 +3566,38 @@ def render_preview(
             key = ("tool", tool, small_px)
             if key not in _PREVIEW_CACHE:
                 art = load_ai_icon(PREVIEW_TOOL_ART.get(tool, tool), small_px)
-                _PREVIEW_CACHE[key] = (tool_card(art, small_px) if art is not None
-                                       else render_cyber_icon(small_px, PREVIEW_TOOL_ART.get(tool, tool)))
+                _PREVIEW_CACHE[key] = (
+                    tool_card(art, small_px)
+                    if art is not None
+                    else render_cyber_icon(small_px, PREVIEW_TOOL_ART.get(tool, tool))
+                )
             icon = _PREVIEW_CACHE[key]
         cx = tool_left + index * tool_pitch
-        canvas.alpha_composite(tint(icon), (round(cx - small_px / 2), round(preview.height * 0.78 - small_px / 2)))
+        canvas.alpha_composite(
+            tint(icon),
+            (round(cx - small_px / 2), round(preview.height * 0.78 - small_px / 2)),
+        )
     return canvas
+
+
+def _command_encoding(program: str) -> str:
+    """Codec of what `program` writes to a pipe.
+
+    PowerShell is asked for UTF-8 by _powershell; native Windows tools (bcdedit,
+    mountvol, manage-bde...) answer in the OEM code page (852 on Polish Windows).
+    """
+    name = PureWindowsPath(str(program)).name.casefold()
+    if sys.platform == "win32" and name.rsplit(".", 1)[0] not in {"powershell", "pwsh"}:
+        return "oem"
+    return "utf-8"
+
+
+def _decode_output(data: bytes | None, encoding: str) -> str:
+    try:
+        text = (data or b"").decode(encoding, errors="replace")
+    except LookupError:  # no "oem" codec outside Windows
+        text = (data or b"").decode("utf-8", errors="replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def run_command(
@@ -2604,15 +3609,17 @@ def run_command(
     full_env["LANG"] = "C"
     if env:
         full_env.update(env)
-    return subprocess.run(
-        list(argv),
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        check=check,
-        env=full_env,
+    result = subprocess.run(
+        list(argv), capture_output=True, check=False, env=full_env
     )
+    encoding = _command_encoding(argv[0]) if argv else "utf-8"
+    stdout = _decode_output(result.stdout, encoding)
+    stderr = _decode_output(result.stderr, encoding)
+    if check and result.returncode != 0:
+        raise subprocess.CalledProcessError(
+            result.returncode, list(argv), output=stdout, stderr=stderr
+        )
+    return subprocess.CompletedProcess(list(argv), result.returncode, stdout, stderr)
 
 
 def _storage_size(value: int) -> str:
@@ -2669,12 +3676,12 @@ def parse_windows_cim(payload: str) -> HardwareInfo:
     nvme_sizes = []
     for item in _as_list(data.get("Disk")):
         descriptor = " ".join(
-            str(item.get(key, ""))
-            for key in ("Model", "InterfaceType", "PNPDeviceID")
+            str(item.get(key, "")) for key in ("Model", "InterfaceType", "PNPDeviceID")
         ).casefold()
         if "nvme" in descriptor:
             nvme_sizes.append(int(item.get("Size") or 0))
-    secure_boot = "ON" if data.get("SecureBoot") is True else "OFF"
+    # null (probe failed, e.g. not elevated) is unknown, not off
+    secure_boot = {True: "ON", False: "OFF"}.get(data.get("SecureBoot"), "UNKNOWN")
     return HardwareInfo(
         cpu=str(data.get("Cpu") or "UNKNOWN").strip(),
         ram=" ".join(ram_parts),
@@ -2753,9 +3760,8 @@ def parse_linux_telemetry(
         for item in _flatten_block_devices(lsblk.get("blockdevices", [])):
             name = str(item.get("name", ""))
             transport = str(item.get("tran", ""))
-            if (
-                str(item.get("type", "")).casefold() == "disk"
-                and ("nvme" in name.casefold() or transport.casefold() == "nvme")
+            if str(item.get("type", "")).casefold() == "disk" and (
+                "nvme" in name.casefold() or transport.casefold() == "nvme"
             ):
                 nvme_sizes.append(int(item.get("size") or 0))
     except (json.JSONDecodeError, TypeError, ValueError):
@@ -2803,8 +3809,9 @@ def apply_hardware_overrides(
 
 WINDOWS_CIM_SCRIPT = r"""
 $ErrorActionPreference = 'SilentlyContinue'
-$secure = $false
-try { $secure = Confirm-SecureBootUEFI } catch { $secure = $false }
+# needs admin: $null (unknown) when it cannot be read, never a guessed $false
+$secure = $null
+try { $secure = Confirm-SecureBootUEFI -ErrorAction Stop } catch { $secure = $null }
 [ordered]@{
   Cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
   Memory = @(Get-CimInstance Win32_PhysicalMemory |
@@ -2812,7 +3819,7 @@ try { $secure = Confirm-SecureBootUEFI } catch { $secure = $false }
   Gpu = @(Get-CimInstance Win32_VideoController | Select-Object Name)
   Disk = @(Get-CimInstance Win32_DiskDrive |
     Select-Object Model, Size, InterfaceType, PNPDeviceID)
-  SecureBoot = [bool]$secure
+  SecureBoot = $secure
 } | ConvertTo-Json -Compress -Depth 5
 """
 
@@ -2850,9 +3857,7 @@ def collect_linux_files() -> dict[str, str]:
     for path_str in ("/proc/meminfo", "/proc/cpuinfo"):
         p = Path(path_str)
         try:
-            files[path_str] = p.read_text(
-                encoding="utf-8", errors="replace"
-            )
+            files[path_str] = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             pass
     efivars = Path("/sys/firmware/efi/efivars")
@@ -2890,8 +3895,17 @@ def detect_hardware(
         detected = (
             parse_windows_cim(result.stdout)
             if result is not None and result.returncode == 0 and result.stdout
-            else HardwareInfo(cpu=platform.processor() or "UNKNOWN")
+            else HardwareInfo(
+                cpu=platform.processor() or "UNKNOWN", secure_boot="UNKNOWN"
+            )
         )
+        if detected.secure_boot == "UNKNOWN":
+            # the probe above needs admin rights; the registry does not
+            known = windows_secure_boot_enabled()
+            if known is not None:
+                detected = dataclasses.replace(
+                    detected, secure_boot="ON" if known else "OFF"
+                )
     elif normalized == "linux":
         detected = parse_linux_telemetry(
             collect_linux_outputs(runner), collect_linux_files()
@@ -2901,12 +3915,300 @@ def detect_hardware(
     return apply_hardware_overrides(detected, overrides)
 
 
+# --- Screen and input devices --------------------------------------------------
+# rEFInd runs before any operating system, so it only sees what the firmware
+# drives: the panel's native mode and wired (USB / built-in) keyboards. The
+# theme is sized for the screen found here, and a PC whose only keyboard is
+# Bluetooth gets a menu that boots by itself instead of waiting forever.
+
+
+def snap_resolution(width: int, height: int) -> Resolution | None:
+    """Largest supported theme resolution that fits a `width` x `height` panel.
+
+    Portrait-native panels are rotated first, and a screen smaller than every
+    preset gets the smallest one: only a nonsensical size is unknown (None).
+    """
+    if width <= 0 or height <= 0:
+        return None
+    if height > width:
+        width, height = height, width
+    supported = [
+        parse_resolution(c) for c in OPTION_BY_KEY["layout.resolution"].choices
+    ]
+    fitting = [r for r in supported if r.width <= width and r.height <= height]
+    if fitting:
+        return max(fitting, key=lambda r: r.width)
+    return min(supported, key=lambda r: r.width)
+
+
+def _linux_screen_size(drm: Path = Path("/sys/class/drm")) -> tuple[int, int] | None:
+    connected = []
+    for connector in sorted(drm.glob("card*-*")):
+        try:
+            if (connector / "status").read_text().strip() != "connected":
+                continue
+            first = (connector / "modes").read_text().split()
+        except OSError:
+            continue
+        match = re.fullmatch(r"(\d+)x(\d+)\w*", first[0]) if first else None
+        if match:
+            internal = "-eDP" in connector.name or "-LVDS" in connector.name
+            connected.append((not internal, int(match[1]), int(match[2])))
+    return min(connected)[1:] if connected else None
+
+
+def _windows_screen_size() -> tuple[int, int] | None:
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        with contextlib.suppress(AttributeError, OSError):
+            user32.SetProcessDPIAware()  # real pixels, not the scaled desktop size
+        width, height = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    except (AttributeError, OSError):
+        return None
+    return (width, height) if width > 0 and height > 0 else None
+
+
+def detect_screen_resolution(system: str | None = None) -> Resolution | None:
+    """Theme resolution for the main screen of this PC, or None if unknown."""
+    system = (system or platform.system()).casefold()
+    size = (
+        _windows_screen_size()
+        if system == "windows"
+        else _linux_screen_size()
+        if system == "linux"
+        else None
+    )
+    return snap_resolution(*size) if size else None
+
+
+@dataclass(frozen=True)
+class InputDevices:
+    bluetooth: tuple[str, ...] = ()  # Bluetooth keyboards and mice in use
+    wired_keyboard: bool = False  # USB, built-in or USB-receiver keyboard
+
+
+_EV_REP = 1 << 20  # real keyboards repeat keys; power/lid buttons do not
+_LETTER_KEYS = (*range(16, 26), *range(30, 39))  # KEY_Q..KEY_P, KEY_A..KEY_L
+_LINUX_NOT_WIRED_BUSES = {"0005", "0006"}  # Bluetooth, virtual
+
+
+def _has_letter_keys(block: str) -> bool:
+    """True if `B: KEY=` has the letter keys (media-key-only devices lack them)."""
+    keys = re.search(r"^B: KEY=([0-9a-fA-F ]+)$", block, re.M)
+    if keys is None:
+        return False
+    bits = int(keys[1].replace(" ", ""), 16)  # words are zero-padded except the first
+    return all(bits >> code & 1 for code in _LETTER_KEYS)
+
+
+def parse_linux_input_devices(text: str) -> InputDevices:
+    """Read /proc/bus/input/devices (Bus=0005 is Bluetooth)."""
+    bluetooth: list[str] = []
+    wired = False
+    blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
+
+    def phys_of(block: str) -> str:
+        phys = re.search(r"^P: Phys=(.*?)(?:/input\d+)?$", block, re.M)
+        return phys[1] if phys else ""
+
+    # A USB mouse or receiver often has an extra keyboard interface (macro
+    # buttons, boot keyboard) on the same USB port: nothing to type on.
+    mouse_ports = {
+        phys_of(b)
+        for b in blocks
+        if re.search(r"^H: Handlers=.*\bmouse\d", b, re.M) and phys_of(b)
+    }
+    for block in blocks:
+        bus = re.search(r"^I:.*\bBus=([0-9a-fA-F]{4})", block, re.M)
+        name = re.search(r'^N: Name="(.*)"', block, re.M)
+        handlers = re.search(r"^H: Handlers=(.*)$", block, re.M)
+        ev = re.search(r"^B: EV=([0-9a-fA-F]+)", block, re.M)
+        if not (bus and handlers):
+            continue
+        kinds = handlers[1].split()
+        label = name[1].strip() if name else ""
+        keyboard = (
+            "kbd" in kinds
+            and ev is not None
+            and bool(int(ev[1], 16) & _EV_REP)
+            and _has_letter_keys(block)
+            and not label.endswith("(AVRCP)")  # headset media keys, not a keyboard
+        )
+        mouse = any(k.startswith("mouse") for k in kinds)
+        if not (keyboard or mouse):
+            continue
+        if bus[1] == "0005":
+            label = label or ("keyboard" if keyboard else "mouse")
+            if label not in bluetooth:
+                bluetooth.append(label)
+        elif keyboard and bus[1] not in _LINUX_NOT_WIRED_BUSES:
+            sysfs = re.search(r"^S: Sysfs=(.*)$", block, re.M)
+            if sysfs and sysfs[1].startswith("/devices/virtual/"):
+                continue  # uinput and the like: software, not a keyboard on the desk
+            # Deliberate trade-off: a USB keyboard with a built-in touchpad looks like
+            # a mouse receiver's boot keyboard (same port, full key bitmap). A false
+            # "only Bluetooth" just adds an auto-boot timeout when it was 0; a false
+            # "wired" would leave a Bluetooth-only PC stuck in the menu.
+            if bus[1] == "0003" and phys_of(block) in mouse_ports:
+                continue
+            wired = True
+    return InputDevices(tuple(bluetooth), wired)
+
+
+WINDOWS_INPUT_SCRIPT = r"""
+Get-PnpDevice -PresentOnly -Class Keyboard,Mouse -ErrorAction SilentlyContinue |
+  ForEach-Object {
+    $box = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName 'DEVPKEY_Device_ContainerId' -ErrorAction SilentlyContinue).Data
+    '{0}|{1}|{2}|{3}' -f $_.Class, $_.InstanceId, $_.FriendlyName, $box
+  }
+"""
+# HID over Bluetooth classic (1124) and Bluetooth LE (1812) service GUIDs
+_WINDOWS_BT_IDS = ("BTHENUM\\", "BTHLE", "{00001124-", "{00001812-")
+_WINDOWS_VIRTUAL_IDS = ("ROOT\\", "SWD\\", "TERMINPUT_BUS\\", "VMBUS\\")
+# Windows gives every non-removable device (a laptop's PS/2 or I2C keyboard and
+# touchpad, ACPI buttons) this one container id: it is not "one physical device".
+_WINDOWS_GENERIC_BOX = "00000000-0000-0000-ffff-ffffffffffff"
+
+
+def parse_windows_input_devices(text: str) -> InputDevices:
+    """Read WINDOWS_INPUT_SCRIPT output (class|instance id|name|container id)."""
+    bluetooth: list[str] = []
+    keyboards: list[tuple[str, str]] = []  # (instance id, container id)
+    mouse_containers: set[str] = set()
+    mouse_usb_ids: set[str] = set()
+    for line in text.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) < 3:
+            continue
+        kind, instance = parts[0].strip().casefold(), parts[1].strip().upper()
+        container = parts[-1].strip().casefold() if len(parts) > 3 else ""
+        if container.strip("{}0-") == "" or container.strip("{}") == _WINDOWS_GENERIC_BOX:
+            container = ""  # all-zero or "non-removable" ids are shared by unrelated devices
+        if kind not in {"keyboard", "mouse"}:
+            continue
+        if any(marker in instance for marker in _WINDOWS_BT_IDS):
+            label = f"Bluetooth {kind}"
+            if label not in bluetooth:
+                bluetooth.append(label)
+        elif kind == "keyboard" and not instance.startswith(_WINDOWS_VIRTUAL_IDS):
+            keyboards.append((instance, container))
+        elif kind == "mouse" and not instance.startswith(_WINDOWS_VIRTUAL_IDS):
+            usb_id = re.search(r"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", instance)
+            mouse_containers.add(container)
+            if usb_id:
+                mouse_usb_ids.add(usb_id[0])
+    mouse_containers.discard("")
+
+    def is_mouse_interface(instance: str, container: str) -> bool:
+        # A mouse's extra keyboard collection (macro buttons, receiver) shares
+        # its device container, or is another interface (MI_xx/COLxx) of its VID/PID.
+        # Same trade-off as on Linux: a combo keyboard/pointer is read as "no
+        # keyboard" (an extra auto-boot timeout), never the other way round.
+        if container in mouse_containers:
+            return True
+        usb_id = re.search(r"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", instance)
+        composite = "&MI_" in instance or "&COL" in instance
+        return bool(usb_id and composite and usb_id[0] in mouse_usb_ids)
+
+    wired = any(not is_mouse_interface(i, c) for i, c in keyboards)
+    return InputDevices(tuple(bluetooth), wired)
+
+
+def detect_input_devices(system: str | None = None, runner=None) -> InputDevices | None:
+    """Keyboards and mice connected now, or None when they cannot be listed."""
+    system = (system or platform.system()).casefold()
+    try:
+        if system == "linux":
+            return parse_linux_input_devices(
+                Path("/proc/bus/input/devices").read_text(
+                    encoding="utf-8", errors="replace"
+                )
+            )
+        if system == "windows":
+            result = _powershell(WINDOWS_INPUT_SCRIPT, runner or run_command)
+            if result.returncode == 0:
+                return parse_windows_input_devices(result.stdout or "")
+    except OSError:
+        pass
+    return None
+
+
+def apply_bluetooth_policy(
+    options: Mapping, mode: str, devices: InputDevices | None
+) -> tuple[dict, list[str]]:
+    """Options for rEFInd that work without the Bluetooth keyboard, plus notes.
+
+    The boot menu runs before Bluetooth exists, so a PC whose only keyboard is
+    Bluetooth must never wait forever there: it boots the last used system by
+    itself after a few seconds.
+    """
+    adjusted, notes = dict(options), []
+    found = devices.bluetooth if devices else ()
+    if mode == "off":
+        return adjusted, notes
+    if mode == "auto" and devices is None:
+        notes.append(
+            "could not list the keyboards and mice of this PC - use --bluetooth on "
+            "(or input.bluetooth \"on\" in the configuration) if it has only "
+            "Bluetooth input"
+        )
+    if found:
+        notes.append(
+            "Bluetooth input found ("
+            + ", ".join(found)
+            + ") - it starts working only once "
+            "Windows/Linux is running, not in the boot menu"
+        )
+    only_bluetooth = bool(found) and devices is not None and not devices.wired_keyboard
+    if mode != "on" and not only_bluetooth:
+        if found:
+            notes.append(
+                "use the built-in or a USB keyboard to pick a system in the boot menu"
+            )
+        return adjusted, notes
+    if adjusted["refind.timeout"] == 0:
+        adjusted["refind.timeout"] = BLUETOOTH_SAFE_TIMEOUT
+    if not adjusted["refind.default_selection"]:
+        adjusted["refind.default_selection"] = "+"
+    timeout = adjusted["refind.timeout"]
+    notes.append(
+        "boot menu set up for a Bluetooth-only PC: it starts the last used system "
+        + ("immediately" if timeout < 0 else f"after {timeout} s")
+        + " without a key press. To pick another system plug in any USB keyboard "
+        "(a keyboard's USB receiver/dongle works too)"
+    )
+    # Say it on the boot screen too: a keyboard that "does nothing" there
+    # looks broken otherwise.
+    hint = "BT INPUT: OFFLINE PRE-BOOT // " + (
+        "AUTO-BOOT" if timeout < 0 else f"AUTO-BOOT {timeout}s"
+    )
+    custom = tuple(adjusted["hud.custom_lines"])
+    if hint in custom:
+        pass
+    elif len(custom) < 4:
+        adjusted["hud.custom_lines"] = (*custom, hint)
+    else:
+        notes.append(
+            "boot-screen hint skipped: hud.custom_lines already has 4 lines "
+            f'(free one to show "{hint}")'
+        )
+    return adjusted, notes
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _write_text_lf(path: Path, text: str) -> None:
+    """Write UTF-8 text with LF line endings (Path.write_text(newline=) is 3.10+)."""
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
 
 
 def _native_path(root: Path, relative: PurePosixPath) -> Path:
@@ -2923,9 +4225,17 @@ def _safe_child(root: Path, relative: PurePosixPath) -> Path:
     return target
 
 
-def validate_theme(root: Path, resolution: Resolution) -> tuple[Path, ...]:
-    """Re-open and validate every generated artifact before publication."""
-    _require_pillow()
+def validate_theme(
+    root: Path, resolution: Resolution, *, verify_images: bool = True
+) -> tuple[Path, ...]:
+    """Re-open and validate every generated artifact before publication.
+
+    verify_images=False checks the recorded SHA-256 of every file instead of
+    opening the images, so it works without Pillow (the elevated Windows child,
+    after the invoking user has already validated the build).
+    """
+    if verify_images:
+        _require_pillow()
     root = root.resolve()
     files: list[Path] = []
     state_path = root / "install-state.json"
@@ -2933,9 +4243,7 @@ def validate_theme(root: Path, resolution: Resolution) -> tuple[Path, ...]:
         state = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ThemeError(f"generated install-state.json is invalid: {exc}") from exc
-    if state.get("format_version") != 1 or state.get("resolution") != str(
-        resolution
-    ):
+    if state.get("format_version") != 1 or state.get("resolution") != str(resolution):
         raise ThemeError("generated install-state.json has incompatible metadata")
     geometry = state.get("geometry")
     if isinstance(geometry, Mapping):
@@ -2955,6 +4263,12 @@ def validate_theme(root: Path, resolution: Resolution) -> tuple[Path, ...]:
             if relative_text == "background.png"
             else expected_size
         )
+        if not verify_images:
+            recorded = (state.get("sha256") or {}).get(relative_text)
+            if not recorded or recorded != sha256_file(path):
+                raise ThemeError(f"generated image has changed since the build: {path}")
+            files.append(path)
+            continue
         try:
             with Image.open(path) as image:
                 actual_size = image.size
@@ -2969,8 +4283,7 @@ def validate_theme(root: Path, resolution: Resolution) -> tuple[Path, ...]:
             )
         if actual_mode != "RGBA":
             raise ThemeError(
-                f"generated image has wrong mode: {path}: "
-                f"{actual_mode}, expected RGBA"
+                f"generated image has wrong mode: {path}: {actual_mode}, expected RGBA"
             )
         files.append(path)
 
@@ -2980,10 +4293,9 @@ def validate_theme(root: Path, resolution: Resolution) -> tuple[Path, ...]:
     except OSError as exc:
         raise ThemeError(f"generated theme.conf is missing: {config_path}") from exc
     expected_hash = (state.get("sha256") or {}).get("theme.conf")
-    if (
-        not config_text.startswith("banner themes/ghoul-cyber/background.png\n")
-        or expected_hash != sha256_file(config_path)
-    ):
+    if not config_text.startswith(
+        "banner themes/ghoul-cyber/background.png\n"
+    ) or expected_hash != sha256_file(config_path):
         raise ThemeError(f"generated theme.conf is inconsistent: {config_path}")
     files.append(config_path)
     files.append(state_path)
@@ -3039,10 +4351,15 @@ def build_theme(
     """Build a complete, validated theme through an external staging folder."""
     _require_pillow()
     options = dict(options) if options is not None else default_options()
-    configure_geometry(*icon_geometry(options, resolution), options["layout.selection_scale"])
+    configure_geometry(
+        *icon_geometry(options, resolution), options["layout.selection_scale"]
+    )
     accent = (
-        parse_hex_color(options["hud.accent"]) if options["hud.accent"]
-        else skin.accent if skin else DEFAULT_ACCENT
+        parse_hex_color(options["hud.accent"])
+        if options["hud.accent"]
+        else skin.accent
+        if skin
+        else DEFAULT_ACCENT
     )
     assets = discover_assets(source_dir)
     skin_stems: set[str] = set()
@@ -3074,7 +4391,8 @@ def build_theme(
                 font_path,
                 overlay_path=(
                     assets.get("background_overlay")
-                    if skin is None and options["hud.ghoul_overlay"] else None
+                    if skin is None and options["hud.ghoul_overlay"]
+                    else None
                 ),
                 effect_path=assets.get("background_effect"),
                 skin=skin,
@@ -3104,11 +4422,18 @@ def build_theme(
         _progress(2, "OS cards and selection frames")
         numbers = card_numbers(options)
         for stem, (filename, size) in source_mapping.items():
-            icon = (tool_card(open_rgba(assets[stem]), size) if stem in {"bios", "power"}
-                    else resize_asset(assets[stem], size))
+            icon = (
+                tool_card(open_rgba(assets[stem]), size)
+                if stem in {"bios", "power"}
+                else resize_asset(assets[stem], size)
+            )
             if stem in CARD_STEMS:
-                icon = apply_card_number(icon, card_number_for(assets[stem]),
-                                         numbers.get(CARD_STEMS[stem]), font_path)
+                icon = apply_card_number(
+                    icon,
+                    card_number_for(assets[stem]),
+                    numbers.get(CARD_STEMS[stem]),
+                    font_path,
+                )
             _save_png(icon, staging / "icons" / filename)
         ai_reboot = load_ai_icon("reboot", SMALL_ICON_SIZE) or load_ai_icon(
             "tool_reboot", SMALL_ICON_SIZE
@@ -3162,24 +4487,41 @@ def build_theme(
         # CachyOS/DEV cards: those carry baked-in "CACHY" and "DEV" labels.
         card_icons = {
             "os_win.png": {
-                "glyph": "win", "title": "WINDOWS // 11",
-                "label": "WIN_OS", "index": "02", "katakana": "ウィン",
+                "glyph": "win",
+                "title": "WINDOWS // 11",
+                "label": "WIN_OS",
+                "index": "02",
+                "katakana": "ウィン",
             },
             "os_arch.png": {
-                "glyph": "arch", "title": "ARCH // LINUX",
-                "label": "ARCH_OS", "index": "04", "katakana": "アーチ",
+                "glyph": "arch",
+                "title": "ARCH // LINUX",
+                "label": "ARCH_OS",
+                "index": "04",
+                "katakana": "アーチ",
             },
             "os_linux.png": {
-                "glyph": "penguin", "title": "GNU // LINUX",
-                "label": "LINUX", "index": "05", "katakana": "リナクス",
+                "glyph": "penguin",
+                "title": "GNU // LINUX",
+                "label": "LINUX",
+                "index": "05",
+                "katakana": "リナクス",
             },
         }
-        card_of = {"os_win.png": "windows", "os_arch.png": "arch", "os_linux.png": "linux"}
+        card_of = {
+            "os_win.png": "windows",
+            "os_arch.png": "arch",
+            "os_linux.png": "linux",
+        }
         for filename, spec in card_icons.items():
             number = numbers.get(card_of[filename])
             if filename == "os_linux.png" and "card_linux" in assets:
-                icon = apply_card_number(resize_asset(assets["card_linux"], BIG_ICON_SIZE),
-                                         card_number_for(assets["card_linux"]), number, font_path)
+                icon = apply_card_number(
+                    resize_asset(assets["card_linux"], BIG_ICON_SIZE),
+                    card_number_for(assets["card_linux"]),
+                    number,
+                    font_path,
+                )
                 _save_png(icon, staging / "icons" / filename)
                 continue
             ai_img = load_ai_icon(filename[: -len(".png")], BIG_ICON_SIZE)
@@ -3202,13 +4544,14 @@ def build_theme(
         }
         install_icon = load_ai_icon("install", SMALL_ICON_SIZE)
         if install_icon is not None:
-            _save_png(tool_card(install_icon, SMALL_ICON_SIZE), staging / "icons" / "func_install.png")
+            _save_png(
+                tool_card(install_icon, SMALL_ICON_SIZE),
+                staging / "icons" / "func_install.png",
+            )
         else:
             aliases["func_install.png"] = "tool_fwupdate.png"
         for alias, source_name in aliases.items():
-            shutil.copy2(
-                staging / "icons" / source_name, staging / "icons" / alias
-            )
+            shutil.copy2(staging / "icons" / source_name, staging / "icons" / alias)
 
         if accent != DEFAULT_ACCENT:
             _progress(4, "accent color")
@@ -3233,12 +4576,8 @@ def build_theme(
                     recolored = recolor_accent(image, accent)
                 _save_png(recolored, png)
 
-        (staging / "theme.conf").write_text(
-            render_theme_conf(options, resolution), encoding="utf-8", newline="\n"
-        )
-        hashed_paths = [
-            PurePosixPath(path) for path in (*IMAGE_SIZES, "theme.conf")
-        ]
+        _write_text_lf(staging / "theme.conf", render_theme_conf(options, resolution))
+        hashed_paths = [PurePosixPath(path) for path in (*IMAGE_SIZES, "theme.conf")]
         state = {
             "format_version": 1,
             "theme": THEME_NAME,
@@ -3258,10 +4597,9 @@ def build_theme(
                 for relative in hashed_paths
             },
         }
-        (staging / "install-state.json").write_text(
+        _write_text_lf(
+            staging / "install-state.json",
             json.dumps(state, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-            newline="\n",
         )
         _progress(5, f"validating and publishing to {output_dir}")
         validate_theme(staging, resolution)
@@ -3371,8 +4709,7 @@ def _entry_matches_previous(
     if not role_data:
         return False
     return (
-        str(role_data.get("partuuid", "")).casefold()
-        == entry.partuuid.casefold()
+        str(role_data.get("partuuid", "")).casefold() == entry.partuuid.casefold()
         and str(role_data.get("loader_path", "")).casefold()
         == entry.loader_path.casefold()
     )
@@ -3415,15 +4752,17 @@ def assign_boot_roles(
         for partuuid, item in (devices or {}).items() if boot_kernel else ():
             mounts = _mount_points(item)
             if any(m.rstrip("/") == "/boot" for m in mounts):
-                cachy = [BootEntry(
-                    bootnum="AUTO",
-                    label="CachyOS",
-                    partuuid=partuuid,
-                    loader_path=f"\\{boot_kernel.name}",
-                    device=str(item.get("path") or item.get("name") or ""),
-                    fs_label=str(item.get("label") or "CachyOS"),
-                    mount_points=mounts,
-                )]
+                cachy = [
+                    BootEntry(
+                        bootnum="AUTO",
+                        label="CachyOS",
+                        partuuid=partuuid,
+                        loader_path=f"\\{boot_kernel.name}",
+                        device=str(item.get("path") or item.get("name") or ""),
+                        fs_label=str(item.get("label") or "CachyOS"),
+                        mount_points=mounts,
+                    )
+                ]
                 break
     linux_role = {"cachyos": cachy[0]} if cachy else {}
 
@@ -3543,7 +4882,11 @@ def find_cachyos_kernel(boot_dir: Path) -> Path | None:
                 candidates.append(path)
     except OSError:
         pass
-    if not candidates and os.name == "posix" and getattr(os, "geteuid", lambda: 1)() != 0:
+    if (
+        not candidates
+        and os.name == "posix"
+        and getattr(os, "geteuid", lambda: 1)() != 0
+    ):
         res = subprocess.run(
             ["sudo", "-n", "ls", str(boot_dir)], capture_output=True, text=True
         )
@@ -3565,34 +4908,118 @@ def _is_refind_binary(child: Path, folder: Path) -> bool:
     name = child.name.casefold()
     if name.startswith("refind_") and name.endswith(".efi"):
         return True
-    return folder.name.casefold() == "boot" and name in {"bootx64.efi", "bootaa64.efi", "bootia32.efi"}
+    return folder.name.casefold() == "boot" and name in {
+        "bootx64.efi",
+        "bootaa64.efi",
+        "bootia32.efi",
+    }
 
 
-def find_refind_dir(
-    explicit: Path | None, candidates: Iterable[Path]
-) -> Path:
-    """Find a directory containing both refind.conf and a rEFInd EFI binary."""
+def _is_unprivileged_posix() -> bool:
+    """True for a normal user on Linux/macOS, where `sudo` can reach root-only files."""
+    return os.name == "posix" and getattr(os, "geteuid", lambda: 1)() != 0
+
+
+def _permission_denied(path: Path) -> bool:
+    """True when `path` exists but this user may not look inside (root-only ESP)."""
+    try:
+        os.stat(path)
+        os.listdir(path)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _sudo_refind_valid(path: Path) -> bool:
+    """The same test as for a readable directory, run as root with `sudo -n`."""
+    try:
+        conf = subprocess.run(
+            ["sudo", "-n", "test", "-f", str(path / "refind.conf")],
+            capture_output=True,
+        )
+        if conf.returncode != 0:
+            return False
+        listing = subprocess.run(
+            ["sudo", "-n", "ls", "-1", str(path)], capture_output=True, text=True
+        )
+    except OSError:
+        return False
+    return listing.returncode == 0 and any(
+        _is_refind_binary(path / name, path) for name in listing.stdout.splitlines()
+    )
+
+
+def _sudo_is_cached() -> bool:
+    """True when `sudo -n` works without a password (e.g. after `sudo -v`)."""
+    try:
+        return (
+            subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0
+        )
+    except OSError:
+        return False
+
+
+def _mount_root(path: Path) -> Path:
+    """The nearest ancestor of `path` (or `path`) that is a mount point."""
+    current = path
+    while current.parent != current:
+        try:
+            if os.path.ismount(current):
+                return current
+        except OSError:
+            pass
+        current = current.parent
+    return current
+
+
+def find_refind_dir(explicit: Path | None, candidates: Iterable[Path]) -> Path:
+    """Find a directory containing both refind.conf and a rEFInd EFI binary.
+
+    A path counts as unreadable only when root could not settle the question: with
+    cached sudo credentials the privileged probe decides, so a root-only ESP
+    without rEFInd is plainly "not installed" (a fresh install may proceed).
+    """
+    unreadable: list[Path] = []
+    sudo_cached: list[bool] = []  # looked up at most once per search
 
     def valid(path: Path) -> bool:
         try:
-            if path.is_dir() and (path / "refind.conf").is_file() and any(
-                child.is_file() and _is_refind_binary(child, path) for child in path.iterdir()
+            if (
+                path.is_dir()
+                and (path / "refind.conf").is_file()
+                and any(
+                    child.is_file() and _is_refind_binary(child, path)
+                    for child in path.iterdir()
+                )
             ):
                 return True
         except OSError:
             pass
-        if os.name == "posix" and getattr(os, "geteuid", lambda: 1)() != 0:
-            res = subprocess.run(
-                ["sudo", "-n", "test", "-f", str(path / "refind.conf")],
-                capture_output=True,
-            )
-            if res.returncode == 0:
+        if _is_unprivileged_posix():
+            if _sudo_refind_valid(path):
                 return True
+            if not sudo_cached:
+                sudo_cached.append(_sudo_is_cached())
+            if sudo_cached[0]:
+                return False  # root looked and found no rEFInd here
+        if _permission_denied(path):
+            unreadable.append(path)
         return False
 
+    hint = (
+        "run 'sudo -v' first so the password is cached (or run with sudo): "
+        "rEFInd is then looked for, or installed, as root"
+    )
     if explicit is not None:
         resolved = explicit.expanduser().resolve()
         if not valid(resolved):
+            if unreadable:
+                raise RefindUnreadableError(
+                    f"cannot read {resolved} (root-only ESP, mounted with "
+                    f"umask=0077?); {hint}"
+                )
             raise ThemeError(
                 f"invalid rEFInd directory: {resolved}; expected "
                 "refind.conf and refind_*.efi"
@@ -3602,6 +5029,12 @@ def find_refind_dir(
         resolved = candidate.expanduser().resolve()
         if valid(resolved):
             return resolved
+    if unreadable:
+        raise RefindUnreadableError(
+            "rEFInd installation was not found, but "
+            f"{len({_mount_root(path) for path in unreadable})} partition(s) could not be read (root-only ESP, "
+            f"mounted with umask=0077?); {hint}"
+        )
     raise ThemeError(
         "rEFInd installation was not found; mount the ESP or pass --refind-dir"
     )
@@ -3629,15 +5062,11 @@ class FileTransaction:
     """Recover file replacements and creations if deployment does not commit."""
 
     def __init__(self) -> None:
-        self._temporary = tempfile.TemporaryDirectory(
-            prefix="ghoul-cyber-rollback-"
-        )
+        self._temporary = tempfile.TemporaryDirectory(prefix="ghoul-cyber-rollback-")
         self._records: list[tuple[Path, Path | None]] = []
         self._finished = False
 
-    def _capture(
-        self, target: Path, permanent_backup: Path | None
-    ) -> bool:
+    def _capture(self, target: Path, permanent_backup: Path | None) -> bool:
         if target.exists():
             if not target.is_file():
                 raise ThemeError(f"deployment target is not a file: {target}")
@@ -3763,9 +5192,7 @@ def deployment_plan_to_json(plan: DeploymentPlan) -> str:
                 "partuuid": target.partuuid,
                 "loader_path": target.loader_path,
                 "mount_point": (
-                    str(target.mount_point)
-                    if target.mount_point is not None
-                    else None
+                    str(target.mount_point) if target.mount_point is not None else None
                 ),
             }
             for target in plan.targets
@@ -3786,9 +5213,7 @@ def _validate_source_icon(theme_source: Path, source_icon: Path) -> Path:
     return resolved
 
 
-def deployment_plan_from_json(
-    payload: str, *, validate: bool = True
-) -> DeploymentPlan:
+def deployment_plan_from_json(payload: str, *, validate: bool = True) -> DeploymentPlan:
     try:
         data = json.loads(payload)
         targets = tuple(
@@ -3810,7 +5235,9 @@ def deployment_plan_from_json(
             targets=targets,
             invoking_uid=data.get("invoking_uid"),
             invoking_gid=data.get("invoking_gid"),
-            tools=tuple((str(source), str(dest)) for source, dest in data.get("tools", ())),
+            tools=tuple(
+                (str(source), str(dest)) for source, dest in data.get("tools", ())
+            ),
         )
         for source, dest in plan.tools:
             _check_extra_tool(source, dest)
@@ -3829,7 +5256,9 @@ def deployment_plan_from_json(
     validate_theme(theme_source, resolution)
     refind_dir = find_refind_dir(plan.refind_dir, ())
     # no targets is valid (Linux-only PC, other distro): only the theme is installed
-    if any(target.role not in {"win_dev", "win_game", "cachyos"} for target in plan.targets):
+    if any(
+        target.role not in {"win_dev", "win_game", "cachyos"} for target in plan.targets
+    ):
         raise ThemeError("deployment plan must contain valid boot roles")
     validated_targets = []
     for target in plan.targets:
@@ -3841,9 +5270,7 @@ def deployment_plan_from_json(
         validated_targets.append(
             dataclasses.replace(
                 target,
-                source_icon=_validate_source_icon(
-                    theme_source, target.source_icon
-                ),
+                source_icon=_validate_source_icon(theme_source, target.source_icon),
                 mount_point=(
                     target.mount_point.resolve()
                     if target.mount_point is not None
@@ -3862,11 +5289,7 @@ def deployment_plan_from_json(
 def missing_linux_dependencies(
     which: Callable[[str], str | None] = shutil.which,
 ) -> tuple[str, ...]:
-    return tuple(
-        name
-        for name in ("efibootmgr", "lsblk", "findmnt")
-        if which(name) is None
-    )
+    return tuple(name for name in ("efibootmgr", "lsblk") if which(name) is None)
 
 
 def _os_release_id() -> str:
@@ -3878,7 +5301,9 @@ def _os_release_id() -> str:
     return match.group(1).strip().casefold() if match else ""
 
 
-def linux_package_manager(which: Callable[[str], str | None] = shutil.which) -> str | None:
+def linux_package_manager(
+    which: Callable[[str], str | None] = shutil.which,
+) -> str | None:
     """The first supported package manager present on this system."""
     return next((name for name in LINUX_PACKAGE_MANAGERS if which(name)), None)
 
@@ -3906,7 +5331,9 @@ def bootstrap_linux_dependencies(
     if unpackaged:
         hint = f"; download it from {REFIND_DOWNLOAD}" if "refind" in unpackaged else ""
         raise ThemeError(f"{', '.join(unpackaged)} is not packaged for {manager}{hint}")
-    install_packages(list(dict.fromkeys(spec.names[item] for item in missing)), runner, manager)
+    install_packages(
+        list(dict.fromkeys(spec.names[item] for item in missing)), runner, manager
+    )
 
 
 def install_packages(
@@ -3921,7 +5348,11 @@ def install_packages(
     spec = LINUX_PACKAGE_MANAGERS[manager]
     prefix = _sudo_prefix() if getattr(os, "geteuid", lambda: 1)() != 0 else []
     if manager == "apt-get":
-        prefix = [*prefix, "env", "DEBIAN_FRONTEND=noninteractive"]  # sudo drops the environment
+        prefix = [
+            *prefix,
+            "env",
+            "DEBIAN_FRONTEND=noninteractive",
+        ]  # sudo drops the environment
 
     def run(command: Sequence[str]):
         try:
@@ -3931,19 +5362,27 @@ def install_packages(
 
     print(f"installing {', '.join(packages)} with {manager}...")
     result = run([*spec.install, *packages])
+    if result.returncode != 0 and manager == "pacman":
+        # "pacman -Sy <package>" is an unsupported partial upgrade: let the user
+        # bring the whole system up to date first.
+        detail = (result.stderr or result.stdout or "").strip()
+        raise ThemeError(
+            f"pacman could not install {', '.join(packages)} "
+            f"(exit {result.returncode}): {detail[-400:] or 'no diagnostic output'}. "
+            "If the package databases are stale, run 'sudo pacman -Syu' and then "
+            "run this again"
+        )
     if result.returncode != 0 and spec.refresh is not None:
         # Fresh or never-synced system: refresh the package lists once and retry.
-        if manager == "pacman":
-            result = run([*spec.refresh, *packages])
-        else:
-            run(spec.refresh)
-            result = run([*spec.install, *packages])
+        run(spec.refresh)
+        result = run([*spec.install, *packages])
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
         raise ThemeError(
             "dependency installation failed "
             f"(exit {result.returncode}): {detail[-600:] or 'no diagnostic output'}"
         )
+
 
 def ensure_volume_mounted(
     target: BootTarget,
@@ -3955,9 +5394,7 @@ def ensure_volume_mounted(
         if mount_point.is_dir():
             return mount_point, False
     if platform.system().casefold() != "linux":
-        raise ThemeError(
-            f"volume for {target.role} is not mounted: {target.device}"
-        )
+        raise ThemeError(f"volume for {target.role} is not mounted: {target.device}")
     if not target.device.startswith("/dev/") or "\x00" in target.device:
         raise ThemeError(f"unsafe block device: {target.device!r}")
     safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", target.partuuid)
@@ -3970,8 +5407,7 @@ def ensure_volume_mounted(
         except OSError:
             pass
         raise ThemeError(
-            f"cannot mount {target.device}: "
-            f"{(result.stderr or result.stdout).strip()}"
+            f"cannot mount {target.device}: {(result.stderr or result.stdout).strip()}"
         )
     return mount_point.resolve(), True
 
@@ -3984,7 +5420,9 @@ def _efi_host_path(mount_root: Path, efi_path: str) -> Path:
     ):
         raise ThemeError(f"unsafe EFI volume path: {efi_path!r}")
     pure = PureWindowsPath(efi_path)
-    parts = pure.parts[1:] if pure.parts and pure.parts[0] in {"\\", "/"} else pure.parts
+    parts = (
+        pure.parts[1:] if pure.parts and pure.parts[0] in {"\\", "/"} else pure.parts
+    )
     target = mount_root.joinpath(*parts).resolve()
     try:
         target.relative_to(mount_root.resolve())
@@ -3993,7 +5431,9 @@ def _efi_host_path(mount_root: Path, efi_path: str) -> Path:
     return target
 
 
-def _load_theme_state(theme_source: Path) -> tuple[dict, Resolution]:
+def _load_theme_state(
+    theme_source: Path, *, verify_images: bool = True
+) -> tuple[dict, Resolution]:
     try:
         state = json.loads(
             (theme_source / "install-state.json").read_text(encoding="utf-8")
@@ -4001,7 +5441,7 @@ def _load_theme_state(theme_source: Path) -> tuple[dict, Resolution]:
         resolution = parse_resolution(str(state["resolution"]))
     except (OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
         raise ThemeError(f"invalid theme state: {exc}") from exc
-    validate_theme(theme_source, resolution)
+    validate_theme(theme_source, resolution, verify_images=verify_images)
     return state, resolution
 
 
@@ -4015,7 +5455,9 @@ def apply_deployment(
     state, _ = _load_theme_state(theme_source)
     refind_dir = find_refind_dir(plan.refind_dir, ())
     # no targets is fine (Linux-only PC, another distribution): theme only
-    if any(target.role not in {"win_dev", "win_game", "cachyos"} for target in plan.targets):
+    if any(
+        target.role not in {"win_dev", "win_game", "cachyos"} for target in plan.targets
+    ):
         raise ThemeError("deployment contains an unknown boot role")
 
     transaction = FileTransaction()
@@ -4025,9 +5467,7 @@ def apply_deployment(
         resolved_targets: list[tuple[BootTarget, Path, Path]] = []
         for target in plan.targets:
             stage = f"mounting {target.role}"
-            source_icon = _validate_source_icon(
-                theme_source, target.source_icon
-            )
+            source_icon = _validate_source_icon(theme_source, target.source_icon)
             mount_root, mounted = ensure_volume_mounted(target, runner)
             if mounted:
                 mounted_by_us.append(mount_root)
@@ -4039,11 +5479,9 @@ def apply_deployment(
             resolved_targets.append((target, source_icon, mount_root))
 
         stage = "copying theme"
-        deployed_theme = copy_owned_theme(
-            theme_source, refind_dir, transaction
-        )
+        deployed_theme = copy_owned_theme(theme_source, refind_dir, transaction)
 
-        tools_dir = refind_dir.parent.parent / "EFI" / "tools"   # ESP/EFI/tools
+        tools_dir = refind_dir.parent.parent / "EFI" / "tools"  # ESP/EFI/tools
         for source, dest in plan.tools:
             stage = f"adding {dest}"
             source_path = _check_extra_tool(source, dest)
@@ -4062,7 +5500,9 @@ def apply_deployment(
             if target.role == "cachyos":
                 lts_kernel = _efi_host_path(mount_root, "\\vmlinuz-linux-cachyos-lts")
                 if lts_kernel.is_file():
-                    lts_icon = _efi_host_path(mount_root, "\\vmlinuz-linux-cachyos-lts.png")
+                    lts_icon = _efi_host_path(
+                        mount_root, "\\vmlinuz-linux-cachyos-lts.png"
+                    )
                     lts_bak = Path(str(lts_icon) + ".ghoul-cyber.bak")
                     transaction.copy_file(source_icon, lts_icon, lts_bak)
             assignments[target.role] = {
@@ -4077,9 +5517,9 @@ def apply_deployment(
         deployed_state["assignments"] = assignments
         transaction.write_bytes(
             deployed_theme / "install-state.json",
-            (
-                json.dumps(deployed_state, indent=2, sort_keys=True) + "\n"
-            ).encode("utf-8"),
+            (json.dumps(deployed_state, indent=2, sort_keys=True) + "\n").encode(
+                "utf-8"
+            ),
         )
 
         stage = "activating theme"
@@ -4088,9 +5528,7 @@ def apply_deployment(
         updated_config = update_managed_config(original_config)
         if updated_config != original_config:
             stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-            backup_path = refind_dir / (
-                f"refind.conf.ghoul-cyber-{stamp}.bak"
-            )
+            backup_path = refind_dir / (f"refind.conf.ghoul-cyber-{stamp}.bak")
             transaction.write_bytes(
                 config_path, updated_config, permanent_backup=backup_path
             )
@@ -4145,6 +5583,7 @@ def _polish() -> bool:
     if sys.platform == "win32":
         try:
             import ctypes
+
             return ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x15
         except (OSError, AttributeError):
             return False
@@ -4180,7 +5619,11 @@ def _choose_dev_interactively(options: Sequence[BootEntry]) -> int:
             raise ThemeError("interactive DEV selection needs a terminal") from exc
         if raw.isdigit() and 1 <= int(raw) <= len(options):
             return int(raw) - 1
-        print("Podaj numer widoczny na liście." if _polish() else "Type one of the numbers above.")
+        print(
+            "Podaj numer widoczny na liście."
+            if _polish()
+            else "Type one of the numbers above."
+        )
 
 
 def _refind_candidates(entries: Sequence[BootEntry]) -> tuple[Path, ...]:
@@ -4198,7 +5641,9 @@ def _refind_candidates(entries: Sequence[BootEntry]) -> tuple[Path, ...]:
                 parent_parts = pure.parent.parts[1:]
                 candidates.append(mount.joinpath(*parent_parts))
     # rEFInd installed as the firmware fallback loader: checked last
-    candidates += [path.parent / "BOOT" for path in list(candidates) if path.name == "refind"]
+    candidates += [
+        path.parent / "BOOT" for path in list(candidates) if path.name == "refind"
+    ]
     return tuple(dict.fromkeys(candidates))
 
 
@@ -4212,9 +5657,7 @@ def _run_required(
         raise ThemeError(f"cannot run {command[0]}: {exc}") from exc
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
-        raise ThemeError(
-            f"{command[0]} failed with exit {result.returncode}: {detail}"
-        )
+        raise ThemeError(f"{command[0]} failed with exit {result.returncode}: {detail}")
     return result.stdout
 
 
@@ -4225,31 +5668,62 @@ def is_uefi_boot(firmware: Path = Path("/sys/firmware/efi")) -> bool:
     return firmware.is_dir()
 
 
-def secure_boot_enabled(efivars: Path = Path("/sys/firmware/efi/efivars")) -> bool | None:
+def secure_boot_enabled(
+    efivars: Path = Path("/sys/firmware/efi/efivars"),
+) -> bool | None:
     """True/False from the SecureBoot EFI variable, None if it cannot be read."""
     try:
         data = (efivars / f"SecureBoot-{EFI_GLOBAL}").read_bytes()
     except OSError:
-        return None
-    return bool(data[-1]) if data else None
+        data = b""
+    if data:
+        return bool(data[-1])
+    # efivarfs not mounted or not readable: ask mokutil, when it is installed
+    if shutil.which("mokutil"):
+        try:
+            answer = run_command(("mokutil", "--sb-state")).stdout.casefold()
+        except OSError:
+            return None
+        if "secureboot enabled" in answer:
+            return True
+        if "secureboot disabled" in answer:
+            return False
+    return None
 
 
 # Extra rEFInd tools the installer can add to EFI/tools, where rEFInd looks for
 # them: (file name on the ESP, package per manager, where the package puts it).
 EXTRA_TOOLS: dict[str, tuple[str, Mapping[str, str], tuple[str, ...]]] = {
-    "shell": ("shellx64.efi", {"pacman": "edk2-shell", "apt-get": "efi-shell-x64"},
-              ("/usr/share/edk2-shell/x64/Shell_Full.efi", "/usr/share/edk2-shell/x64/Shell.efi",
-               "/usr/share/efi-shell-x64/shellx64.efi")),
-    "memtest": ("memtest86.efi", {"pacman": "memtest86+-efi", "apt-get": "memtest86+"},
-                ("/boot/memtest86+/memtest.efi", "/boot/memtest86+x64.efi",
-                 "/usr/share/ghoul-cyber/memtest86.efi")),
+    "shell": (
+        "shellx64.efi",
+        {"pacman": "edk2-shell", "apt-get": "efi-shell-x64"},
+        (
+            "/usr/share/edk2-shell/x64/Shell_Full.efi",
+            "/usr/share/edk2-shell/x64/Shell.efi",
+            "/usr/share/efi-shell-x64/shellx64.efi",
+        ),
+    ),
+    "memtest": (
+        "memtest86.efi",
+        {"pacman": "memtest86+-efi", "apt-get": "memtest86+"},
+        (
+            "/boot/memtest86+/memtest86x64.efi",  # Arch memtest86+-efi 8.x
+            "/boot/memtest86+/memtest.efi",
+            "/boot/memtest86+x64.efi",
+            "/usr/share/ghoul-cyber/memtest86.efi",
+        ),
+    ),
 }
 # Arch derivatives may lack a tool or ship a conflicting build (CachyOS preinstalls
 # BIOS-only memtest86+, so "pacman -S memtest86+-efi" silently does nothing). Then
 # the single EFI file is taken from the official, signature-checked Arch package:
 # tool -> (Arch package, file inside it, where to keep it)
 ARCH_EFI_FALLBACK: dict[str, tuple[str, str, str]] = {
-    "memtest": ("memtest86+-efi", "boot/memtest86+/memtest.efi", "/usr/share/ghoul-cyber/memtest86.efi"),
+    "memtest": (
+        "memtest86+-efi",
+        "boot/memtest86+/memtest86x64.efi",
+        "/usr/share/ghoul-cyber/memtest86.efi",
+    ),
 }
 EXTRA_TOOL_ROOTS = ("/usr/share/", "/usr/lib/", "/boot/")
 
@@ -4261,7 +5735,7 @@ def _root_file_exists(path: Path, runner) -> bool:
             return True
     except OSError:
         pass
-    if os.name != "posix" or getattr(os, "geteuid", lambda: 1)() == 0:
+    if not _is_unprivileged_posix():
         return False
     try:
         return runner(tuple([*_sudo_prefix(), "test", "-f", str(path)])).returncode == 0
@@ -4303,7 +5777,9 @@ def _extract_from_arch(package: str, member: str, destination: str, runner) -> N
             meta = json.loads(response.read(200_000).decode("utf-8"))
         filename = str(meta["filename"])
     except (OSError, ValueError, KeyError) as exc:
-        raise ThemeError(f"cannot look up {package} in the Arch repository: {exc}") from exc
+        raise ThemeError(
+            f"cannot look up {package} in the Arch repository: {exc}"
+        ) from exc
     if not re.fullmatch(r"[A-Za-z0-9@._+-]+\.pkg\.tar\.zst", filename):
         raise ThemeError(f"unexpected Arch package file name: {filename!r}")
     prefix = _sudo_prefix() if getattr(os, "geteuid", lambda: 1)() != 0 else []
@@ -4322,15 +5798,23 @@ def _extract_from_arch(package: str, member: str, destination: str, runner) -> N
         work = Path(raw)
         package_file, signature = work / filename, work / f"{filename}.sig"
         try:
-            for url, target in ((ARCH_PACKAGE_URL.format(filename=filename), package_file),
-                                (ARCH_PACKAGE_URL.format(filename=filename) + ".sig", signature)):
+            for url, target in (
+                (ARCH_PACKAGE_URL.format(filename=filename), package_file),
+                (ARCH_PACKAGE_URL.format(filename=filename) + ".sig", signature),
+            ):
                 with urllib.request.urlopen(url, timeout=60) as response:
                     target.write_bytes(response.read(64_000_000))
         except OSError as exc:
             raise ThemeError(f"cannot download {filename}: {exc}") from exc
-        run([*prefix, "pacman-key", "--verify", str(signature), str(package_file)], "signature check")
+        run(
+            [*prefix, "pacman-key", "--verify", str(signature), str(package_file)],
+            "signature check",
+        )
         run(["bsdtar", "-xf", str(package_file), "-C", str(work), member], "extracting")
-        run([*prefix, "install", "-D", "-m", "644", str(work / member), destination], "copying")
+        run(
+            [*prefix, "install", "-D", "-m", "644", str(work / member), destination],
+            "copying",
+        )
 
 
 def plan_extra_tools(
@@ -4351,7 +5835,9 @@ def plan_extra_tools(
         dest, packages, sources = EXTRA_TOOLS[tool]
         if _root_file_exists(esp_root / "EFI" / "tools" / dest, runner):
             continue
-        source = next((Path(s) for s in sources if _root_file_exists(Path(s), runner)), None)
+        source = next(
+            (Path(s) for s in sources if _root_file_exists(Path(s), runner)), None
+        )
         if source is None:
             package = packages.get(manager or linux_package_manager() or "")
             if package is None:
@@ -4362,15 +5848,24 @@ def plan_extra_tools(
                     install_packages([package], runner, manager)
             except ThemeError as exc:
                 print(f"note: {tool}: {package} did not install ({exc})")
-            source = next((Path(s) for s in sources if _root_file_exists(Path(s), runner)), None)
+            source = next(
+                (Path(s) for s in sources if _root_file_exists(Path(s), runner)), None
+            )
             fallback = ARCH_EFI_FALLBACK.get(tool)
-            if source is None and fallback and (manager or linux_package_manager()) == "pacman":
+            if (
+                source is None
+                and fallback
+                and (manager or linux_package_manager()) == "pacman"
+            ):
                 try:
                     _extract_from_arch(*fallback, runner)
                 except ThemeError as exc:
                     print(f"note: {tool} was not added ({exc}), skipped")
                     continue
-                source = next((Path(s) for s in sources if _root_file_exists(Path(s), runner)), None)
+                source = next(
+                    (Path(s) for s in sources if _root_file_exists(Path(s), runner)),
+                    None,
+                )
         if source is None:
             print(f"note: {tool}: package installed but no EFI file found, skipped")
             continue
@@ -4383,8 +5878,12 @@ def _check_extra_tool(source: str, dest: str) -> Path:
     path = PurePosixPath(source)
     if dest not in allowed or not path.is_absolute() or ".." in path.parts:
         raise ThemeError(f"unsafe extra tool in plan: {source!r} -> {dest!r}")
-    if not source.startswith(EXTRA_TOOL_ROOTS) or not source.casefold().endswith(".efi"):
-        raise ThemeError(f"extra tool must be an .efi file from a system package: {source!r}")
+    if not source.startswith(EXTRA_TOOL_ROOTS) or not source.casefold().endswith(
+        ".efi"
+    ):
+        raise ThemeError(
+            f"extra tool must be an .efi file from a system package: {source!r}"
+        )
     return Path(source)
 
 
@@ -4400,7 +5899,13 @@ def install_refind(
     Refuses when Secure Boot is on: an unsigned boot manager would not start,
     and the firmware would fall back to the old boot entry anyway.
     """
-    if secure_boot_enabled():
+    secure_boot = secure_boot_enabled()
+    if secure_boot is None:
+        print(
+            "could not read the Secure Boot state; if the PC still starts the old boot "
+            "loader after the restart, turn Secure Boot off in the firmware settings"
+        )
+    if secure_boot:
         raise ThemeError(
             "rEFInd is not installed and Secure Boot is ON. An unsigned rEFInd would not start. "
             "Either turn Secure Boot off in the firmware settings and run this again, or install "
@@ -4409,9 +5914,11 @@ def install_refind(
     if not assume_yes:
         question = (
             "rEFInd nie jest zainstalowany. Zainstalować go teraz (pakiet z dystrybucji + "
-            "refind-install; obecny bootloader zostaje dostępny)? [t/N]: " if _polish() else
-            "rEFInd is not installed. Install it now (distribution package + refind-install; "
-            "your current boot loader stays available)? [y/N]: ")
+            "refind-install; obecny bootloader zostaje dostępny)? [t/N]: "
+            if _polish()
+            else "rEFInd is not installed. Install it now (distribution package + refind-install; "
+            "your current boot loader stays available)? [y/N]: "
+        )
         try:
             answer = ask(question) if interactive else ""
         except EOFError:
@@ -4433,7 +5940,9 @@ def install_refind(
     if report:
         print("\n".join(report.splitlines()[-12:]))
     if result.returncode != 0:
-        raise ThemeError(f"refind-install failed (exit {result.returncode}): {report[-600:]}")
+        raise ThemeError(
+            f"refind-install failed (exit {result.returncode}): {report[-600:]}"
+        )
 
 
 def run_linux_deploy(
@@ -4450,38 +5959,88 @@ def run_linux_deploy(
             "Switch the firmware to UEFI boot - the system itself must be installed in UEFI mode"
         )
     missing = missing_linux_dependencies()
+    if missing and args.dry_run:
+        raise ThemeError(
+            "dry run: " + ", ".join(missing) + " would be installed first; nothing was "
+            "changed. Run again without --dry-run to install and deploy"
+        )
     if missing:
         bootstrap_linux_dependencies(missing, runner)
 
     def scan():
         efi_text = _run_required(("efibootmgr", "-v"), runner)
-        lsblk_text = _run_required(
-            ("lsblk", "-J", "-b", "-o", "PATH,TYPE,PARTUUID,LABEL,PARTLABEL,SIZE,MOUNTPOINTS"),
-            runner,
-        )
+        lsblk = ("lsblk", "-J", "-b", "-o")
+        try:
+            lsblk_text = _run_required(
+                (*lsblk, "PATH,TYPE,PARTUUID,LABEL,PARTLABEL,SIZE,MOUNTPOINTS"), runner
+            )
+        except ThemeError:
+            # util-linux older than 2.37 (Debian 11, Ubuntu 20.04) has no
+            # MOUNTPOINTS column, only the single MOUNTPOINT.
+            lsblk_text = _run_required(
+                (*lsblk, "PATH,TYPE,PARTUUID,LABEL,PARTLABEL,SIZE,MOUNTPOINT"), runner
+            )
         devices = parse_lsblk(lsblk_text)
-        found = enrich_boot_entries(parse_efibootmgr(efi_text), devices)
-        mounts = [Path(mount) for item in devices.values() for mount in _mount_points(item)]
-        ordered = (*_refind_candidates(found), *(m / "EFI" / "refind" for m in mounts),
-                   *(m / "EFI" / "BOOT" for m in mounts))
-        refind_first = sorted(dict.fromkeys(ordered), key=lambda p: p.name.casefold() != "refind")
+        try:
+            loaders = parse_efibootmgr(efi_text)
+        except ThemeError:
+            # UEFI is confirmed above; the firmware may simply have no file
+            # entries (NVRAM reset, booted via EFI/BOOT) - rEFInd is still
+            # looked for on the mounted partitions.
+            loaders = []
+        found = enrich_boot_entries(loaders, devices)
+        mounts = [
+            Path(mount) for item in devices.values() for mount in _mount_points(item)
+        ]
+        ordered = (
+            *_refind_candidates(found),
+            *(m / "EFI" / "refind" for m in mounts),
+            *(m / "EFI" / "BOOT" for m in mounts),
+        )
+        refind_first = sorted(
+            dict.fromkeys(ordered), key=lambda p: p.name.casefold() != "refind"
+        )
         return devices, found, tuple(refind_first)
 
     devices_map, entries, candidates = scan()
+    search = candidates if args.refind_dir is None else ()
+    refind_dir = None
     try:
-        refind_dir = find_refind_dir(args.refind_dir, candidates if args.refind_dir is None else ())
-    except ThemeError:
-        if args.refind_dir is not None or args.dry_run:
-            raise
-        install_refind(runner, assume_yes=args.install_refind, interactive=not args.non_interactive)
+        refind_dir = find_refind_dir(args.refind_dir, search)
+    except ThemeError as exc:
+        failure = exc
+        if (
+            isinstance(exc, RefindUnreadableError)
+            and getattr(os, "geteuid", lambda: 0)() != 0
+            and not args.non_interactive
+        ):
+            # An ESP mounted root-only (umask=0077) hides an existing rEFInd
+            # from this user and from "sudo -n"; ask for the password once.
+            print("looking for rEFInd on root-only partitions (sudo)...", flush=True)
+            with contextlib.suppress(OSError):
+                if subprocess.run([*_sudo_prefix(), "-v"]).returncode == 0:
+                    try:
+                        refind_dir = find_refind_dir(args.refind_dir, search)
+                    except ThemeError as retry_exc:
+                        failure = retry_exc
+    if refind_dir is None:
+        # An unreadable partition may well hold rEFInd: never install it again
+        # over that.
+        if (
+            args.refind_dir is not None
+            or args.dry_run
+            or isinstance(failure, RefindUnreadableError)
+        ):
+            raise failure
+        install_refind(
+            runner, assume_yes=args.install_refind, interactive=not args.non_interactive
+        )
         devices_map, entries, candidates = scan()
         refind_dir = find_refind_dir(None, candidates)
     previous = _read_previous_assignments(build.output_dir)
     roles = assign_boot_roles(
         entries,
-        choose_dev=(
-            None if args.non_interactive else _choose_dev_interactively
-        ),
+        choose_dev=(None if args.non_interactive else _choose_dev_interactively),
         non_interactive=args.non_interactive,
         previous=previous,
         devices=devices_map,
@@ -4499,8 +6058,7 @@ def run_linux_deploy(
             continue
         if not entry.device:
             raise ThemeError(
-                f"lsblk did not map {role} PARTUUID {entry.partuuid} "
-                "to a block device"
+                f"lsblk did not map {role} PARTUUID {entry.partuuid} to a block device"
             )
         target_key = (entry.partuuid.casefold(), entry.loader_path.casefold())
         if target_key in seen_targets:
@@ -4520,8 +6078,13 @@ def run_linux_deploy(
                 mount_point=mounted,
             )
         )
-    tools = () if args.dry_run else plan_extra_tools(
-        getattr(args, "extra_tools", ()), refind_dir.parent.parent, runner)
+    tools = (
+        ()
+        if args.dry_run
+        else plan_extra_tools(
+            getattr(args, "extra_tools", ()), refind_dir.parent.parent, runner
+        )
+    )
     plan = DeploymentPlan(
         theme_source=build.output_dir,
         refind_dir=refind_dir,
@@ -4549,9 +6112,7 @@ def run_linux_deploy(
     os.close(descriptor)
     plan_path = Path(raw_plan_path)
     try:
-        plan_path.write_text(
-            deployment_plan_to_json(plan), encoding="utf-8", newline="\n"
-        )
+        _write_text_lf(plan_path, deployment_plan_to_json(plan))
         command = _sudo_prefix()
         if args.non_interactive:
             command.append("-n")
@@ -4585,14 +6146,21 @@ def _sudo_prefix() -> list[str]:
 # again afterwards - even if the install fails.
 
 ESP_GPT_TYPE = "{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}"
-WINDOWS_ESP_SCRIPT = r"""
+WINDOWS_ESP_SCRIPT = (
+    r"""
 $ErrorActionPreference = 'Stop'
 Get-Partition | Where-Object { $_.GptType -eq '%s' } |
+  Sort-Object { -not $_.IsSystem } |
   ForEach-Object { '{0}:{1}:{2}' -f $_.DiskNumber, $_.PartitionNumber, ($_.DriveLetter -replace '\x00','') }
-""" % ESP_GPT_TYPE
+"""
+    % ESP_GPT_TYPE
+)
 
 
 def _powershell(script: str, runner=run_command) -> subprocess.CompletedProcess[str]:
+    # Windows PowerShell writes to a pipe in the OEM code page (852 on Polish
+    # Windows); run_command reads UTF-8, so ask for UTF-8 to keep messages readable.
+    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script
     return runner(("powershell", "-NoProfile", "-NonInteractive", "-Command", script))
 
 
@@ -4610,10 +6178,16 @@ def _free_drive_letters() -> list[str]:
 
 
 def list_windows_esps(runner=run_command) -> list[tuple[int, int, str]]:
-    """(disk, partition, current drive letter or '') for every ESP."""
+    """(disk, partition, current drive letter or '') for every ESP.
+
+    The ESP this Windows started from comes first, so a second disk with an
+    old Windows on it is never picked by mistake.
+    """
     result = _powershell(WINDOWS_ESP_SCRIPT, runner)
     if result.returncode != 0:
-        raise ThemeError(f"cannot list EFI partitions: {(result.stderr or result.stdout).strip()}")
+        raise ThemeError(
+            f"cannot list EFI partitions: {(result.stderr or result.stdout).strip()}"
+        )
     esps = []
     for line in (result.stdout or "").splitlines():
         parts = line.strip().split(":")
@@ -4638,9 +6212,13 @@ def mounted_windows_esps(runner=run_command) -> Iterator[list[Path]]:
                 letter = free.pop(0)
                 result = _powershell(
                     f"Add-PartitionAccessPath -DiskNumber {disk} -PartitionNumber {part} "
-                    f"-AccessPath '{letter}:\\'", runner)
+                    f"-AccessPath '{letter}:\\'",
+                    runner,
+                )
                 if result.returncode != 0:
-                    print(f"skipping EFI partition {disk}/{part}: {(result.stderr or '').strip()}")
+                    print(
+                        f"skipping EFI partition {disk}/{part}: {(result.stderr or '').strip()}"
+                    )
                     continue
                 mounted.append((disk, part, letter))
             roots.append(Path(f"{letter}:\\"))
@@ -4649,7 +6227,9 @@ def mounted_windows_esps(runner=run_command) -> Iterator[list[Path]]:
         for disk, part, letter in mounted:
             _powershell(
                 f"Remove-PartitionAccessPath -DiskNumber {disk} -PartitionNumber {part} "
-                f"-AccessPath '{letter}:\\'", runner)
+                f"-AccessPath '{letter}:\\'",
+                runner,
+            )
 
 
 # --- rEFInd itself on a PC with only Windows ----------------------------------
@@ -4677,20 +6257,79 @@ $ErrorActionPreference = 'Stop'
 try {
   $v = Get-CimInstance -Namespace root/cimv2/security/microsoftvolumeencryption `
     -ClassName Win32_EncryptableVolume -Filter "DriveLetter='$env:SystemDrive'"
-} catch { 'none'; exit 0 }
+} catch {
+  # Windows editions without BitLocker have no such namespace/class; any other
+  # failure means the state is unknown, and then the boot chain is not touched.
+  if ("$($_.Exception.NativeErrorCode)" -in 'InvalidNamespace','InvalidClass','NotFound') { 'none'; exit 0 }
+  throw
+}
 if (-not $v) { 'none'; exit 0 }
-if ((Invoke-CimMethod -InputObject $v -MethodName GetProtectionStatus).ProtectionStatus -ne 1) { 'off'; exit 0 }
+$s = Invoke-CimMethod -InputObject $v -MethodName GetProtectionStatus
+if ($s.ReturnValue -ne 0) { throw ('GetProtectionStatus returned 0x{0:X}' -f $s.ReturnValue) }
+if ($s.ProtectionStatus -eq 0) { 'off'; exit 0 }
 $r = Invoke-CimMethod -InputObject $v -MethodName DisableKeyProtectors -Arguments @{DisableCount = [uint32]%d}
 if ($r.ReturnValue -ne 0) { throw ('DisableKeyProtectors returned 0x{0:X}' -f $r.ReturnValue) }
 'paused'
 """
 
 
-def windows_efi_arch(environ: Mapping[str, str] = os.environ) -> str:
+# IMAGE_FILE_MACHINE_* values reported by IsWow64Process2
+_NATIVE_MACHINE_ARCH = {0x8664: "x64", 0xAA64: "aa64", 0x14C: "ia32"}
+
+
+def windows_native_machine() -> int | None:
+    """Machine type of the PC itself (IsWow64Process2), None when unknown.
+
+    An emulated x64 Python on a Windows-on-ARM PC sees AMD64 in its
+    environment, so the environment alone cannot tell which rEFInd boots.
+    """
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.IsWow64Process2.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_ushort),
+            ctypes.POINTER(ctypes.c_ushort),
+        ]
+        kernel32.IsWow64Process2.restype = wintypes.BOOL
+        process = ctypes.c_ushort(0)
+        native = ctypes.c_ushort(0)
+        if not kernel32.IsWow64Process2(
+            kernel32.GetCurrentProcess(), ctypes.byref(process), ctypes.byref(native)
+        ):
+            return None
+        return native.value or None
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def windows_efi_arch(
+    environ: Mapping[str, str] = os.environ,
+    native_machine: Callable[[], int | None] | None = None,
+) -> str:
     """rEFInd binary suffix for this PC (x64, or aa64 on ARM laptops)."""
-    machine = (environ.get("PROCESSOR_ARCHITEW6432") or environ.get("PROCESSOR_ARCHITECTURE")
-               or platform.machine()).upper()
-    arch = {"AMD64": "x64", "X86_64": "x64", "ARM64": "aa64", "X86": "ia32"}.get(machine)
+    if native_machine is None and environ is os.environ:
+        native_machine = windows_native_machine
+    if native_machine is not None:
+        try:
+            real = _NATIVE_MACHINE_ARCH.get(native_machine() or 0)
+        except Exception:  # noqa: BLE001 - any failure means "use the environment"
+            real = None
+        if real is not None:
+            return real
+    machine = (
+        environ.get("PROCESSOR_ARCHITEW6432")
+        or environ.get("PROCESSOR_ARCHITECTURE")
+        or platform.machine()
+    ).upper()
+    arch = {"AMD64": "x64", "X86_64": "x64", "ARM64": "aa64", "X86": "ia32"}.get(
+        machine
+    )
     if arch is None:
         raise ThemeError(f"rEFInd has no version for this processor ({machine})")
     return arch
@@ -4712,11 +6351,22 @@ def windows_secure_boot_enabled() -> bool | None:
     try:
         import winreg
 
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                            r"SYSTEM\CurrentControlSet\Control\SecureBoot\State") as key:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\SecureBoot\State",
+        ) as key:
             return bool(winreg.QueryValueEx(key, "UEFISecureBootEnabled")[0])
     except (ImportError, OSError):
+        pass
+    # Some PCs lack the registry value; ask the firmware itself (needs admin).
+    try:
+        result = _powershell("Confirm-SecureBootUEFI")
+    except OSError:
         return None
+    answer = (result.stdout or "").strip().casefold()
+    return (
+        {"true": True, "false": False}.get(answer) if result.returncode == 0 else None
+    )
 
 
 def _bcdedit(*args: str, runner=run_command) -> str:
@@ -4746,7 +6396,9 @@ def find_firmware_entry(listing: str, loader: str) -> str | None:
     wanted = loader.casefold()
     for block in _bcd_blocks(listing):
         ids = BCD_GUID.findall(block)
-        values = (line.split(None, 1)[-1].strip().casefold() for line in block.splitlines())
+        values = (
+            line.split(None, 1)[-1].strip().casefold() for line in block.splitlines()
+        )
         if ids and wanted in values:
             return ids[0].lower()
     return None
@@ -4758,6 +6410,42 @@ def firmware_display_order(listing: str) -> list[str]:
         if ids and ids[0] == FWBOOTMGR_GUID:
             return ids[1:]
     return []
+
+
+def _volume_device(drive: str) -> str | None:
+    """\\Device\\HarddiskVolumeN behind a drive letter such as "S:"."""
+    try:
+        import ctypes
+
+        buffer = ctypes.create_unicode_buffer(1024)
+        if drive and ctypes.windll.kernel32.QueryDosDeviceW(drive, buffer, len(buffer)):
+            return buffer.value
+    except (AttributeError, OSError):
+        pass
+    return None
+
+
+def entry_on_other_partition(listing: str, entry: str, drive: str) -> bool:
+    """True when `entry` provably starts its loader from another partition than
+    `drive` (a copied or stale entry pointing at a different disk).
+
+    bcdedit prints the partition as the drive letter or as the volume device;
+    when neither can be compared, the entry is left alone.
+    """
+    device = _volume_device(drive)
+    if not device:
+        return False
+    ours = {f"partition={drive}".casefold(), f"partition={device}".casefold()}
+    for block in _bcd_blocks(listing):
+        ids = [guid.lower() for guid in BCD_GUID.findall(block)]
+        if ids[:1] != [entry]:
+            continue
+        values = [
+            line.split(None, 1)[-1].strip().casefold() for line in block.splitlines()
+        ]
+        partitions = [v for v in values if v.startswith("partition=")]
+        return bool(partitions) and not any(v in ours for v in partitions)
+    return False
 
 
 def pause_bitlocker(runner=run_command) -> None:
@@ -4773,12 +6461,14 @@ def pause_bitlocker(runner=run_command) -> None:
     if result.returncode != 0 or state not in {"none", "off", "paused"}:
         detail = (result.stderr or result.stdout or "").strip()
         raise ThemeError(
-            "could not pause BitLocker, so the boot order was left unchanged (Windows would "
+            "could not pause BitLocker, so the boot chain was left unchanged (Windows would "
             f"otherwise ask for the recovery key): {detail[-300:] or 'no output'}"
         )
     if state == "paused":
-        print(f"BitLocker paused for the next {BITLOCKER_PAUSE_REBOOTS} restarts - "
-              "Windows turns it back on by itself")
+        print(
+            f"BitLocker paused for the next {BITLOCKER_PAUSE_REBOOTS} restarts - "
+            "Windows turns it back on by itself"
+        )
 
 
 def _download_methods(url: str, target: Path, runner=run_command):
@@ -4788,9 +6478,10 @@ def _download_methods(url: str, target: Path, runner=run_command):
     own TLS (Schannel): a freshly installed Windows has only a few root
     certificates and fetches the others when Schannel first needs one, while
     Python reads only what is already in the store (CERTIFICATE_VERIFY_FAILED).
-    curl.exe ships with Windows 10 1803+, PowerShell also honours the proxy
-    configured in Windows (company networks).
+    curl.exe ships with Windows 10 1803+; PowerShell uses the proxy configured in
+    Windows together with the current user's credentials (company networks).
     """
+
     def python():
         import urllib.request
 
@@ -4805,7 +6496,10 @@ def _download_methods(url: str, target: Path, runner=run_command):
                 raise OSError(f"cannot run {name}: {exc}") from exc
             if result.returncode != 0:
                 detail = (result.stderr or result.stdout or "").strip().splitlines()
-                raise OSError(detail[-1] if detail else f"{name} exited with {result.returncode}")
+                raise OSError(
+                    detail[-1] if detail else f"{name} exited with {result.returncode}"
+                )
+
         return call
 
     methods = [("Python", python)]
@@ -4813,19 +6507,52 @@ def _download_methods(url: str, target: Path, runner=run_command):
         system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
         curl = system32 / "curl.exe"
         if curl.is_file():
-            methods.append(("curl.exe", tool(
-                (str(curl), "--fail", "--silent", "--show-error", "--location", "--retry", "2",
-                 "--max-time", "300", "--max-filesize", str(REFIND_ZIP_MAX_BYTES),
-                 "--output", str(target), url), "curl.exe")))
-        quoted = lambda text: "'" + str(text).replace("'", "''") + "'"
-        methods.append(("PowerShell", tool(
-            ("powershell", "-NoProfile", "-NonInteractive", "-Command",
-             "$ProgressPreference = 'SilentlyContinue'; "
-             "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
-             # a browser-like user agent gets SourceForge's download page instead of the file
-             "Invoke-WebRequest -UseBasicParsing -UserAgent 'Wget/1.21' "
-             f"-Uri {quoted(url)} -OutFile {quoted(target)}"),
-            "PowerShell")))
+            methods.append(
+                (
+                    "curl.exe",
+                    tool(
+                        (
+                            str(curl),
+                            "--fail",
+                            "--silent",
+                            "--show-error",
+                            "--location",
+                            "--retry",
+                            "2",
+                            "--max-time",
+                            "300",
+                            "--max-filesize",
+                            str(REFIND_ZIP_MAX_BYTES),
+                            "--output",
+                            str(target),
+                            url,
+                        ),
+                        "curl.exe",
+                    ),
+                )
+            )
+        methods.append(
+            (
+                "PowerShell",
+                tool(
+                    (
+                        "powershell",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "$ProgressPreference = 'SilentlyContinue'; "
+                        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
+                        # an authenticating (NTLM/Kerberos) proxy gets the signed-in user's credentials
+                        "[System.Net.WebRequest]::DefaultWebProxy.Credentials = "
+                        "[System.Net.CredentialCache]::DefaultNetworkCredentials; "
+                        # a browser-like user agent gets SourceForge's download page instead of the file
+                        "Invoke-WebRequest -UseBasicParsing -TimeoutSec 120 -UserAgent 'Wget/1.21' "
+                        f"-Uri {_ps_quote(url)} -OutFile {_ps_quote(target)}",
+                    ),
+                    "PowerShell",
+                ),
+            )
+        )
     return methods
 
 
@@ -4858,14 +6585,24 @@ def fetch_refind_zip(local: Path | None = None, runner=run_command) -> bytes:
                     target.unlink(missing_ok=True)
                     method()
                     data = target.read_bytes()
-                except (OSError, ValueError) as exc:
+                except (
+                    OSError,
+                    ValueError,
+                    http.client.HTTPException,
+                    subprocess.SubprocessError,
+                ) as exc:
                     failures.append(f"{name} {url}: {exc}")
                     continue
-                if len(data) <= REFIND_ZIP_MAX_BYTES and hashlib.sha256(data).hexdigest() == REFIND_ZIP_SHA256:
+                if (
+                    len(data) <= REFIND_ZIP_MAX_BYTES
+                    and hashlib.sha256(data).hexdigest() == REFIND_ZIP_SHA256
+                ):
                     if failures:
                         print(f"downloaded with {name}", flush=True)
                     return data
-                failures.append(f"{name} {url}: not the official file ({len(data)} bytes)")
+                failures.append(
+                    f"{name} {url}: not the official file ({len(data)} bytes)"
+                )
     raise ThemeError(
         "cannot download rEFInd - check the internet connection, or download "
         f"refind-bin-{REFIND_VERSION}.zip yourself ({REFIND_DOWNLOAD}) and pass it with "
@@ -4901,47 +6638,124 @@ def _tree_size(root: Path) -> int:
 
 def _refind_marker_loader(refind_dir: Path) -> str:
     try:
-        loader = json.loads((refind_dir / REFIND_MARKER).read_text(encoding="utf-8"))["loader"]
+        loader = json.loads((refind_dir / REFIND_MARKER).read_text(encoding="utf-8"))[
+            "loader"
+        ]
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ThemeError(f"damaged {refind_dir / REFIND_MARKER}: {exc}") from exc
-    if not isinstance(loader, str) or not re.fullmatch(r"\\EFI\\refind\\refind_\w+\.efi", loader):
-        raise ThemeError(f"unexpected loader in {refind_dir / REFIND_MARKER}: {loader!r}")
+    if not isinstance(loader, str) or not re.fullmatch(
+        r"\\EFI\\refind\\refind_\w+\.efi", loader
+    ):
+        raise ThemeError(
+            f"unexpected loader in {refind_dir / REFIND_MARKER}: {loader!r}"
+        )
     return loader
 
 
-def ensure_refind_boot_entry(refind_dir: Path, *, dry_run: bool = False, runner=run_command) -> None:
+def _secure_boot_off_hint(dry_run: bool, runner, then: str = "") -> str:
+    """Pause BitLocker and tell the user how to turn Secure Boot off.
+
+    Turning Secure Boot off changes what the TPM measures as well, so BitLocker
+    is paused now - before the user goes into the firmware.
+    """
+    paused = "Turn BitLocker off for a moment yourself first if this PC uses it. "
+    if not dry_run:
+        try:
+            pause_bitlocker(runner)
+            paused = ""
+        except ThemeError as exc:
+            print(exc)
+    then = f" and {then}" if then else ""
+    return (
+        f"{paused}Turn Secure Boot off in the BIOS/UEFI settings{then}. To open those "
+        "settings, restart with: shutdown /r /fw /t 0"
+    )
+
+
+def ensure_refind_boot_entry(
+    refind_dir: Path,
+    *,
+    dry_run: bool = False,
+    runner=run_command,
+    boot_chain_changed: bool = False,
+) -> None:
     """Make the firmware start the rEFInd this program installed before Windows.
 
     Windows Boot Manager stays untouched as the next entry. A big Windows update
     can put itself first again; running the installer again fixes that.
+    `boot_chain_changed`: install_refind_windows just wrote the rEFInd files, so
+    it has already checked Secure Boot and paused BitLocker.
     """
     loader = _refind_marker_loader(refind_dir)
     listing = _bcdedit("/enum", "firmware", "/v", runner=runner)
     entry = find_firmware_entry(listing, loader)
-    if entry is not None and firmware_display_order(listing)[:1] == [entry]:
+    stale = entry is not None and entry_on_other_partition(
+        listing, entry, refind_dir.drive
+    )
+    # a re-run: Secure Boot may have been turned back on since the install
+    secure_boot = None if boot_chain_changed else windows_secure_boot_enabled()
+    if (
+        entry is not None
+        and not stale
+        and firmware_display_order(listing)[:1] == [entry]
+    ):
         print("rEFInd is the first boot entry")
+        if secure_boot:
+            print(
+                "Secure Boot is ON, so rEFInd (not signed by Microsoft) will not start. "
+                + _secure_boot_off_hint(dry_run, runner)
+            )
         return
+    if not boot_chain_changed:
+        if secure_boot:
+            raise ThemeError(
+                "Secure Boot is ON, so rEFInd (not signed by Microsoft) would not start. The "
+                "boot order was not changed. "
+                + _secure_boot_off_hint(dry_run, runner, "run the installer again")
+            )
+        if secure_boot is None:
+            print(
+                "could not read the Secure Boot state; if the PC starts Windows directly after "
+                "the restart, turn Secure Boot off in the BIOS/UEFI settings"
+            )
     if dry_run:
-        print("dry run: would pause BitLocker and put a 'rEFInd' boot entry before Windows Boot Manager")
+        print(
+            "dry run: would pause BitLocker and put a 'rEFInd' boot entry before Windows Boot Manager"
+        )
         return
-    pause_bitlocker(runner)
+    if not boot_chain_changed:
+        pause_bitlocker(runner)
     created = None
     try:
         if entry is None:
             reply = _bcdedit("/copy", "{bootmgr}", "/d", "rEFInd", runner=runner)
             ids = BCD_GUID.findall(reply)
             if not ids:
-                raise ThemeError(f"bcdedit did not report the new boot entry: {reply.strip()}")
+                raise ThemeError(
+                    f"bcdedit did not report the new boot entry: {reply.strip()}"
+                )
             entry = created = ids[0].lower()
-            _bcdedit("/set", entry, "device", f"partition={refind_dir.drive}", runner=runner)
+            _bcdedit(
+                "/set", entry, "device", f"partition={refind_dir.drive}", runner=runner
+            )
             _bcdedit("/set", entry, "path", loader, runner=runner)
-        _bcdedit("/set", "{fwbootmgr}", "displayorder", entry, "/addfirst", runner=runner)
-    except ThemeError:
+        elif stale:
+            # the entry was left by another disk/clone: point it at this rEFInd
+            _bcdedit(
+                "/set", entry, "device", f"partition={refind_dir.drive}", runner=runner
+            )
+        _bcdedit(
+            "/set", "{fwbootmgr}", "displayorder", entry, "/addfirst", runner=runner
+        )
+    except BaseException:
         if created is not None:
             try:
                 _bcdedit("/delete", created, runner=runner)
-            except ThemeError:
-                pass
+            except ThemeError as exc:
+                print(
+                    f"could not remove the half-created boot entry {created} ({exc}); "
+                    f"remove it yourself in an administrator console: bcdedit /delete {created}"
+                )
         raise
     print("rEFInd added to the boot menu before Windows Boot Manager")
 
@@ -4959,34 +6773,40 @@ def install_refind_windows(
         raise ThemeError(
             "this PC starts in legacy BIOS mode; rEFInd works only with UEFI. Nothing was changed"
         )
-    if windows_secure_boot_enabled():
-        # Turning Secure Boot off changes what the TPM measures as well, so
-        # BitLocker is paused now - before the user goes into the firmware.
-        paused = "Turn BitLocker off for a moment yourself first if this PC uses it. "
-        if not dry_run:
-            try:
-                pause_bitlocker(runner)
-                paused = ""
-            except ThemeError as exc:
-                print(exc)
+    secure_boot = windows_secure_boot_enabled()
+    if secure_boot is None:
+        print(
+            "could not read the Secure Boot state; if the PC starts Windows directly after "
+            "the restart, turn Secure Boot off in the BIOS/UEFI settings"
+        )
+    if secure_boot:
         raise ThemeError(
             "Secure Boot is ON, so rEFInd (not signed by Microsoft) would not start. Nothing on "
-            f"the EFI partition was changed. {paused}Turn Secure Boot off in the BIOS/UEFI "
-            "settings and click Install again. To open those settings, restart with: "
-            "shutdown /r /fw /t 0"
+            "the EFI partition was changed. "
+            + _secure_boot_off_hint(dry_run, runner, "click Install again")
         )
     if not esp_roots:
         raise ThemeError("no EFI system partition was found on this PC")
     arch = windows_efi_arch()
-    root = next((r for r in esp_roots if (r / "EFI" / "Microsoft" / "Boot" / "bootmgfw.efi").is_file()),
-                esp_roots[0])
+    root = next(
+        (
+            r
+            for r in esp_roots
+            if (r / "EFI" / "Microsoft" / "Boot" / "bootmgfw.efi").is_file()
+        ),
+        esp_roots[0],
+    )
     target = root / "EFI" / "refind"
     ours = (target / REFIND_MARKER).is_file()
     if target.exists() and not ours and any(target.iterdir()):
-        raise ThemeError(f"{target} exists but holds no working rEFInd; move it away and try again")
+        raise ThemeError(
+            f"{target} exists but holds no working rEFInd; move it away and try again"
+        )
     if dry_run:
-        print(f"dry run: would download rEFInd {REFIND_VERSION} (SHA-256 checked), copy it to "
-              f"{target}, pause BitLocker and put a 'rEFInd' boot entry before Windows Boot Manager")
+        print(
+            f"dry run: would download rEFInd {REFIND_VERSION} (SHA-256 checked), copy it to "
+            f"{target}, pause BitLocker and put a 'rEFInd' boot entry before Windows Boot Manager"
+        )
         return target
     files = refind_files_from_zip(fetch_refind_zip(refind_zip), arch)
     needed = sum(len(content) for content in files.values()) + extra_bytes + 1_000_000
@@ -4996,6 +6816,9 @@ def install_refind_windows(
             f"the EFI partition has {free // 1_000_000} MB free, rEFInd and the theme need "
             f"{needed // 1_000_000} MB - pick a lower resolution and try again. Nothing was changed"
         )
+    # The binary is part of the measured boot chain, whether or not the firmware
+    # entry needs changing afterwards; an unreadable BitLocker state stops here.
+    pause_bitlocker(runner)
     print(f"installing rEFInd {REFIND_VERSION} to {target}")
     created = not target.exists()
     try:
@@ -5003,13 +6826,23 @@ def install_refind_windows(
             destination = target.joinpath(*name.split("/"))
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(content)
-        marker = {"version": REFIND_VERSION, "loader": f"\\EFI\\refind\\refind_{arch}.efi",
-                  "installed": dt.datetime.now().isoformat(timespec="seconds")}
-        (target / REFIND_MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
-        ensure_refind_boot_entry(target, runner=runner)
+        marker = {
+            "version": REFIND_VERSION,
+            "loader": f"\\EFI\\refind\\refind_{arch}.efi",
+            "installed": dt.datetime.now().isoformat(timespec="seconds"),
+        }
+        (target / REFIND_MARKER).write_text(
+            json.dumps(marker, indent=2) + "\n", encoding="utf-8"
+        )
+        ensure_refind_boot_entry(target, runner=runner, boot_chain_changed=True)
     except BaseException:
         if created:
             shutil.rmtree(target, ignore_errors=True)
+            if target.exists():
+                print(
+                    f"could not remove {target}; delete that folder yourself "
+                    "(administrator console), otherwise the next install stops at it"
+                )
         raise
     return target
 
@@ -5017,9 +6850,15 @@ def install_refind_windows(
 def remove_refind_windows(*, dry_run: bool = False, runner=run_command) -> None:
     """Undo install_refind_windows: boot entry and EFI/refind (theme included)."""
     with mounted_windows_esps(runner) as roots:
-        targets = [r / "EFI" / "refind" for r in roots if (r / "EFI" / "refind" / REFIND_MARKER).is_file()]
+        targets = [
+            r / "EFI" / "refind"
+            for r in roots
+            if (r / "EFI" / "refind" / REFIND_MARKER).is_file()
+        ]
         if not targets:
-            raise ThemeError("no rEFInd installed by this program was found; nothing was changed")
+            raise ThemeError(
+                "no rEFInd installed by this program was found; nothing was changed"
+            )
         for target in targets:
             loader = _refind_marker_loader(target)
             listing = _bcdedit("/enum", "firmware", "/v", runner=runner)
@@ -5042,6 +6881,7 @@ def install_theme_windows(
     refind_zip: Path | None = None,
     dry_run: bool = False,
     runner=run_command,
+    verify_images: bool = True,
 ) -> Path:
     """Copy a built theme into rEFInd on an ESP and activate it (Windows).
 
@@ -5049,7 +6889,7 @@ def install_theme_windows(
     a timestamped backup, and any failure rolls every file back. Without a
     rEFInd on any ESP, rEFInd itself is installed first.
     """
-    _load_theme_state(theme_source)
+    _load_theme_state(theme_source, verify_images=verify_images)
     with contextlib.ExitStack() as stack:
         if refind_dir is None:
             roots = stack.enter_context(mounted_windows_esps(runner))
@@ -5062,8 +6902,12 @@ def install_theme_windows(
             except ThemeError:
                 print("rEFInd is not installed yet - installing it first")
                 refind_dir = install_refind_windows(
-                    roots, refind_zip=refind_zip, extra_bytes=_tree_size(theme_source),
-                    dry_run=dry_run, runner=runner)
+                    roots,
+                    refind_zip=refind_zip,
+                    extra_bytes=_tree_size(theme_source),
+                    dry_run=dry_run,
+                    runner=runner,
+                )
             else:
                 print(f"rEFInd found in: {refind_dir}")
                 if (refind_dir / REFIND_MARKER).is_file():
@@ -5072,8 +6916,10 @@ def install_theme_windows(
             refind_dir = find_refind_dir(refind_dir, ())
             print(f"rEFInd found in: {refind_dir}")
         if dry_run:
-            print(f"dry run: would copy the theme to {refind_dir / 'themes' / THEME_NAME} "
-                  "and activate it in refind.conf")
+            print(
+                f"dry run: would copy the theme to {refind_dir / 'themes' / THEME_NAME} "
+                "and activate it in refind.conf"
+            )
             return refind_dir
         transaction = FileTransaction()
         try:
@@ -5084,8 +6930,10 @@ def install_theme_windows(
             if updated != original:
                 stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
                 transaction.write_bytes(
-                    config_path, updated,
-                    permanent_backup=refind_dir / f"refind.conf.ghoul-cyber-{stamp}.bak",
+                    config_path,
+                    updated,
+                    permanent_backup=refind_dir
+                    / f"refind.conf.ghoul-cyber-{stamp}.bak",
                 )
             transaction.commit()
         except Exception:
@@ -5097,17 +6945,32 @@ def install_theme_windows(
 
 def run_windows_install(build: ThemeBuild, args) -> None:
     """Install the theme (and rEFInd, if missing) with administrator rights."""
-    if _windows_is_admin() or args.refind_dir is not None:
-        install_theme_windows(build.output_dir, args.refind_dir, refind_zip=args.refind_zip,
-                              dry_run=args.dry_run)
-        return
-    zip_args = ["--refind-zip", str(args.refind_zip.resolve())] if args.refind_zip else []
-    _run_elevated(["--_windows-install", str(build.output_dir), *zip_args], dry_run=args.dry_run)
+    if _windows_is_admin():
+        install_theme_windows(
+            build.output_dir,
+            args.refind_dir,
+            refind_zip=args.refind_zip,
+            dry_run=args.dry_run,
+        )
+    else:
+        extra = (
+            ["--refind-zip", str(args.refind_zip.resolve())] if args.refind_zip else []
+        )
+        if args.refind_dir is not None:
+            extra += ["--refind-dir", str(args.refind_dir.resolve())]
+        _run_elevated(
+            ["--_windows-install", str(build.output_dir.resolve()), *extra],
+            dry_run=args.dry_run,
+        )
+    if not args.dry_run:
+        print("Restart the PC to see the new boot screen.")
 
 
 def run_windows_remove(args) -> None:
     if platform.system() != "Windows":
-        raise ThemeError("--remove-refind is for Windows; on Linux remove the refind package instead")
+        raise ThemeError(
+            "--remove-refind is for Windows; on Linux remove the refind package instead"
+        )
     if _windows_is_admin():
         remove_refind_windows(dry_run=args.dry_run)
     else:
@@ -5116,43 +6979,216 @@ def run_windows_remove(args) -> None:
 
 def _run_elevated(arguments: list[str], *, dry_run: bool) -> None:
     """Run this script again elevated (UAC) and stream its log back."""
-    log = Path(tempfile.gettempdir()) / f"ghoul-cyber-install-{os.getpid()}.log"
-    inner = [str(Path(__file__).resolve()), *arguments,
-             "--_log", str(log)] + (["--dry-run"] if dry_run else [])
-    quoted = ",".join("'" + a.replace("'", "''") + "'" for a in inner)
-    script = (
-        f"$p = Start-Process -FilePath '{sys.executable}' -ArgumentList {quoted} "
-        "-Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode"
-    )
-    print("asking Windows for administrator rights (UAC)...", flush=True)
-    result = _powershell(script)
-    if log.is_file():
-        print(log.read_text(encoding="utf-8", errors="replace"), end="")
-        log.unlink()
-    if result.returncode != 0:
-        raise ThemeError(
-            "installation was cancelled or failed; nothing was changed"
-            if result.returncode in (1, 1223) and not log.exists() else
-            f"elevated installer exited with {result.returncode}"
+    # the parent creates the log under an unpredictable name, so another
+    # process of this user cannot plant a link there for the admin child to follow
+    handle, raw_log = tempfile.mkstemp(prefix="ghoul-cyber-install-", suffix=".log")
+    os.close(handle)
+    log = Path(raw_log)
+    try:
+        script = elevation_script(
+            sys.executable,
+            [
+                str(Path(__file__).resolve()),
+                *arguments,
+                "--_log",
+                str(log),
+                *(["--dry-run"] if dry_run else []),
+            ],
         )
+        print("asking Windows for administrator rights (UAC)...", flush=True)
+        result = _powershell(script)
+        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+    finally:
+        with contextlib.suppress(OSError):
+            log.unlink()
+    child_ran = bool(text)  # the child always prints something
+    if child_ran:
+        print(text, end="")
+    if result.returncode == 0:
+        return
+    if not child_ran:
+        detail = (result.stdout or result.stderr or "").strip()
+        raise ThemeError(
+            "administrator rights were not granted (the UAC prompt was cancelled) or Windows "
+            f"could not start the installer{': ' + detail if detail else ''}. Nothing was changed"
+        )
+    raise ThemeError(
+        f"the installer stopped with an error (code {result.returncode}), see above"
+    )
 
 
-def _ensure_graphics_dependencies(font: Path | None = None) -> None:
+def _open_child_log(path: Path):
+    """Open the parent's log for writing, refusing a symlink or reparse point."""
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return open(path, "x", encoding="utf-8")
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise OSError(f"{path} is a link, refusing to write through it")
+    return open(path, "w", encoding="utf-8")
+
+
+def _ps_quote(text: str) -> str:
+    """Single-quoted PowerShell string; ' and the typographic quotes
+    (U+2018 U+2019 U+201A U+201B) all end a string there, so double each."""
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", str(text)) + "'"
+
+
+def elevation_script(executable: str, arguments: Sequence[str]) -> str:
+    """PowerShell that starts `executable arguments` as administrator and waits.
+
+    Start-Process joins -ArgumentList items with bare spaces, so a path like
+    "C:\\Users\\Jan Kowalski\\..." would be split in two. The whole command line
+    is therefore built (and quoted) here and passed as one string. A cancelled
+    UAC prompt or a failed start exits with 1223 without running anything.
+    """
+    command_line = subprocess.list2cmdline([str(a) for a in arguments])
+    return (
+        "$ErrorActionPreference = 'Stop'; "
+        f"try {{ $p = Start-Process -FilePath {_ps_quote(executable)} "
+        f"-ArgumentList {_ps_quote(command_line)} "
+        "-Verb RunAs -WindowStyle Hidden -Wait -PassThru } "
+        "catch { $_.Exception.Message; exit 1223 }; "
+        "if ($null -eq $p) { exit 1223 }; exit $p.ExitCode"
+    )
+
+
+def _in_venv() -> bool:
+    return sys.prefix != getattr(sys, "base_prefix", sys.prefix)
+
+
+def _reload_pillow() -> bool:
+    global PIL_IMPORT_ERROR
+    import importlib
+    import site
+
+    importlib.invalidate_caches()
+    if site.ENABLE_USER_SITE and Path(site.getusersitepackages()).is_dir():
+        user_site = site.getusersitepackages()  # created by pip --user just now
+        site.addsitedir(user_site)
+        if user_site in sys.path:  # addsitedir appends, behind an older system copy
+            sys.path.remove(user_site)
+            sys.path.insert(0, user_site)
+    PIL_IMPORT_ERROR = _load_pillow()
+    return PIL_IMPORT_ERROR is None
+
+
+def _pip_install_pillow(runner=None) -> bool:
+    """pip install Pillow for exactly the Python running this script."""
+    command = [
+        sys.executable,
+        "-m",
+        "pip",
+        "install",
+        "--disable-pip-version-check",
+        "--upgrade",  # a Pillow that is too old counts as missing
+        *([] if _in_venv() else ["--user"]),
+        "Pillow",
+    ]
+    print("Pillow is missing - installing it with pip...", flush=True)
+    try:
+        if (runner or subprocess.run)(command).returncode != 0:
+            return False
+        if PILLOW_LOADED_OLD:
+            # the old C extension is cached in this process; a reload would pair
+            # the upgraded Python files with it and fail although pip succeeded
+            _rerun_after_pillow_upgrade()
+        return _reload_pillow()
+    except OSError:
+        return False
+
+
+def _rerun_after_pillow_upgrade(runner=None) -> None:
+    """Run this same command once in a fresh process; raises PillowRerun(exit code)."""
+    if not sys.argv or not sys.argv[0]:
+        raise ThemeError("Pillow was upgraded; run this command again")
+    print("Pillow was upgraded - running the command again...", flush=True)
+    try:
+        done = (runner or subprocess.run)(
+            [sys.executable, *sys.argv], env={**os.environ, PILLOW_RERUN_ENV: "1"}
+        )
+    except OSError as exc:
+        raise ThemeError(
+            f"Pillow was upgraded, but this command could not be restarted ({exc}); "
+            "run this command again"
+        ) from exc
+    raise PillowRerun(done.returncode)
+
+
+def _planned_package(item: str) -> str:
+    """The distribution package a real run would install for `item` (for messages)."""
+    manager = linux_package_manager()
+    package = LINUX_PACKAGE_MANAGERS[manager].names.get(item) if manager else None
+    return (
+        f"{package} ({manager})"
+        if package
+        else f"the {item} package of your distribution"
+    )
+
+
+def _validate_explicit_font(font: Path) -> None:
+    """--font must name a font Pillow can load; a typo must not fall back silently."""
+    if not font.expanduser().is_file():
+        raise ThemeError(f"--font {font}: no such file")
+    if PIL_IMPORT_ERROR is None:
+        find_font(font, 12)
+
+
+def _ensure_graphics_dependencies(
+    font: Path | None = None, *, dry_run: bool = False
+) -> None:
+    if font is not None:
+        _validate_explicit_font(font)
     if PIL_IMPORT_ERROR is not None:
-        if platform.system().casefold() != "linux":
-            raise ThemeError(
-                "Pillow is missing; install it with: python -m pip install Pillow"
+        in_venv = _in_venv()
+        linux = platform.system().casefold() == "linux"
+        if dry_run:
+            how = (
+                f"{_planned_package('Pillow')} with the package manager, or "
+                if linux and not in_venv
+                else ""
             )
-        bootstrap_linux_dependencies(("Pillow",))
-        os.execv(sys.executable, [sys.executable, *sys.argv])
+            raise ThemeError(
+                f"dry run: Pillow is missing or too old ({PIL_IMPORT_ERROR}); a real run "
+                f"would install it first ({how}"
+                f'"{sys.executable}" -m pip install --upgrade Pillow); '
+                "nothing was changed"
+            )
+        if os.environ.get(PILLOW_RERUN_ENV):
+            # this is the re-run after an upgrade: never upgrade a second time
+            raise ThemeError(
+                f"Pillow is still unusable after the automatic upgrade ({PIL_IMPORT_ERROR}). "
+                f'Install it with: "{sys.executable}" -m pip install --upgrade Pillow '
+                "(or python-pillow / python3-pil from your distribution) and run this again"
+            )
+        if linux and not in_venv:
+            # the distribution's package serves the system Python; a different
+            # interpreter (pyenv, a venv) still needs pip afterwards
+            with contextlib.suppress(ThemeError):
+                bootstrap_linux_dependencies(("Pillow",))
+        if not (_reload_pillow() or _pip_install_pillow()):
+            raise ThemeError(
+                f"Pillow is missing or too old ({PIL_IMPORT_ERROR}) and could not be "
+                f'installed automatically. Install it with: "{sys.executable}" -m pip '
+                "install Pillow  (or python-pillow / python3-pil from your distribution) "
+                "and run this again"
+            )
+        if font is not None:
+            _validate_explicit_font(font)  # now that Pillow can load it
 
     if is_monospace_font_available(font):
         return
     if platform.system().casefold() != "linux":
         raise ThemeError(
-            "no Unicode monospace TTF/OTF font found; install ttf-dejavu "
-            "or pass --font"
+            "no monospace font found (Cascadia Mono, Consolas or DejaVu Sans Mono); "
+            "pass one with --font C:/path/to/font.ttf"
         )
+    if dry_run:
+        print(
+            "dry run: no monospace font found; a real run would install "
+            f"{_planned_package('font')} first (nothing was changed)"
+        )
+        return
     bootstrap_linux_dependencies(("font",))
     if not is_monospace_font_available(font):
         raise ThemeError(
@@ -5161,7 +7197,57 @@ def _ensure_graphics_dependencies(font: Path | None = None) -> None:
         )
 
 
+def _python_version_problem(version_info=None) -> str | None:
+    """A friendly message when this Python is older than the script supports."""
+    version = tuple(version_info if version_info is not None else sys.version_info)
+    if version[:2] >= MIN_PYTHON:
+        return None
+    return (
+        f"Python {'.'.join(map(str, MIN_PYTHON))} or newer is required, but this is "
+        f"Python {'.'.join(map(str, version[:3]))} ({sys.executable}). "
+        "Install a newer Python from https://www.python.org/downloads/ and run this again"
+    )
+
+
+def resolve_build_settings(
+    args: argparse.Namespace, options: Mapping, raw: object
+) -> dict:
+    """Resolution and Bluetooth policy of a run: shared by a build and --check-config.
+
+    Sets args.resolution (explicit > layout.resolution in the config > detected
+    screen snapped to a preset > 3840x2160) and returns the options with the
+    Bluetooth policy applied, so the preview prints what a build would install.
+    """
+    if args.resolution is None:
+        configured = isinstance(raw, Mapping) and "layout.resolution" in _flatten(raw)
+        detected = None if configured else detect_screen_resolution()
+        args.resolution = detected or parse_resolution(options["layout.resolution"])
+        if detected:
+            print(f"screen: {detected} (detected; use --resolution to change it)")
+        elif not configured:
+            print(
+                f"screen: could not detect the screen, using {args.resolution} "
+                "(choose another with --resolution or layout.resolution in the "
+                "configuration)"
+            )
+    mode = args.bluetooth or options["input.bluetooth"]
+    adjusted, notes = apply_bluetooth_policy(
+        options, mode, detect_input_devices() if mode == "auto" else None
+    )
+    for note in notes:
+        print(f"bluetooth: {note}")
+    return adjusted
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    problem = _python_version_problem()
+    if problem:
+        print(f"ghoul-cyber: {problem}", file=sys.stderr)
+        return 2
+    for stream in (sys.stdout, sys.stderr):
+        # a console in cp1250/cp852 cannot print every character of a message
+        with contextlib.suppress(AttributeError, ValueError):
+            stream.reconfigure(errors="replace")
     script_dir = Path(__file__).resolve().parent
     parser = create_parser(script_dir)
     args = parser.parse_args(argv)
@@ -5169,20 +7255,38 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args._windows_install is not None or args._windows_remove:
         # Elevated child started by _run_elevated: log to a file the
         # parent (non-admin) process reads back afterwards.
-        log = open(args._log, "w", encoding="utf-8") if args._log else sys.stdout
+        try:
+            log = _open_child_log(args._log) if args._log else sys.stdout
+        except OSError:
+            return 2
+        saved = sys.stdout, sys.stderr
         sys.stdout = sys.stderr = log
         try:
             if args._windows_remove:
                 remove_refind_windows(dry_run=args.dry_run)
             else:
-                install_theme_windows(args._windows_install, refind_zip=args.refind_zip,
-                                      dry_run=args.dry_run)
+                # the invoking user already validated the build; the child may run
+                # as another account that cannot see that user's Pillow
+                install_theme_windows(
+                    args._windows_install,
+                    args.refind_dir,
+                    refind_zip=args.refind_zip,
+                    dry_run=args.dry_run,
+                    verify_images=False,
+                )
             return 0
         except (OSError, ThemeError, ValueError) as exc:
             print(f"ghoul-cyber: {exc}")
             return 2
+        except Exception as exc:  # noqa: BLE001 - the parent only sees this log
+            print(f"ghoul-cyber: unexpected error: {exc!r}")
+            traceback.print_exc(file=log)
+            return 1
         finally:
             log.flush()
+            sys.stdout, sys.stderr = saved
+            if log is not saved[0]:
+                log.close()
     try:
         if args.remove_refind:
             run_windows_remove(args)
@@ -5191,37 +7295,51 @@ def main(argv: Sequence[str] | None = None) -> int:
             for name in (THEME_NAME, *list_skins()):
                 print(name)
             return 0
-        config_path = None if args.no_config else (
-            args.config or (
-                script_dir / DEFAULT_CONFIG_NAME
-                if (script_dir / DEFAULT_CONFIG_NAME).is_file() else None
+        global PREFERRED_FONT
+        PREFERRED_FONT = args.font
+        if not args.check_config and args._apply_plan is None:
+            # before anything is printed: an upgraded Pillow re-runs this command
+            _ensure_graphics_dependencies(args.font, dry_run=args.dry_run)
+        config_path = (
+            None
+            if args.no_config
+            else (
+                args.config
+                or (
+                    script_dir / DEFAULT_CONFIG_NAME
+                    if (script_dir / DEFAULT_CONFIG_NAME).is_file()
+                    else None
+                )
             )
         )
         options = load_options(config_path)
+        raw = {}
         if config_path is not None:
             print(f"using customisation: {config_path}")
             raw = read_json_file(config_path)
             raw_theme = raw.get("theme") if isinstance(raw, Mapping) else None
             if raw_theme and not any(a.startswith("--theme") for a in given):
                 args.theme = str(raw_theme)
-            if not any(a.startswith("--resolution") for a in given):
-                args.resolution = parse_resolution(options["layout.resolution"])
-        if args.check_config:
-            configure_geometry(*icon_geometry(options, args.resolution),
-                               options["layout.selection_scale"])
-            print(f"theme: {args.theme}   resolution: {args.resolution}   "
-                  f"icons: {BIG_ICON_SIZE}/{SMALL_ICON_SIZE} px")
-            print(render_theme_conf(options, args.resolution), end="")
-            print("configuration OK")
-            return 0
-        skin = None if args.theme == THEME_NAME else load_skin(args.theme)
         if args._apply_plan is not None:
+            # the elevated apply-plan child only copies files the parent built
             payload = args._apply_plan.read_text(encoding="utf-8")
             apply_deployment(deployment_plan_from_json(payload))
             print("ghoul-cyber deployment completed")
             return 0
-
-        _ensure_graphics_dependencies(args.font)
+        options = resolve_build_settings(args, options, raw)
+        if args.check_config:
+            configure_geometry(
+                *icon_geometry(options, args.resolution),
+                options["layout.selection_scale"],
+            )
+            print(
+                f"theme: {args.theme}   resolution: {args.resolution}   "
+                f"icons: {BIG_ICON_SIZE}/{SMALL_ICON_SIZE} px"
+            )
+            print(render_theme_conf(options, args.resolution), end="")
+            print("configuration OK")
+            return 0
+        skin = None if args.theme == THEME_NAME else load_skin(args.theme)
 
         overrides = HardwareOverrides(
             cpu=args.cpu,
@@ -5241,9 +7359,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             skin=skin,
             options=options,
         )
-        should_deploy = (
-            platform.system().casefold() == "linux" and not args.build_only
-        )
+        should_deploy = platform.system().casefold() == "linux" and not args.build_only
         if should_deploy:
             args.extra_tools = options["refind.extra_tools"]
             run_linux_deploy(build, args)
@@ -5251,6 +7367,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_windows_install(build, args)
         print(f"ghoul-cyber ready: {build.output_dir}")
         return 0
+    except PillowRerun as done:
+        return done.code
     except (OSError, ThemeError, ValueError) as exc:
         print(f"ghoul-cyber: {exc}", file=sys.stderr)
         return 2

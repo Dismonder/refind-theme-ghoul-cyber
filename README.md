@@ -77,7 +77,7 @@ The full, legally binding license text in Polish and English is in the [LICENSE]
 | :--- | :--- |
 | Firmware | PC booting in **UEFI** mode (not Legacy BIOS / CSM) — check with `ls /sys/firmware/efi/efivars` |
 | Linux | Any distribution with `pacman` (Arch, CachyOS, EndeavourOS, Manjaro), `apt` (Debian, Ubuntu, Mint, Pop!_OS), `dnf` (Fedora), `zypper` (openSUSE), `xbps` (Void) or `apk` (Alpine) — missing packages are installed automatically |
-| Python | **Python 3** (Pillow is installed automatically on Linux) |
+| Python | **Python 3.9+** (Pillow 8.2+ is installed or upgraded automatically; on Windows `install-windows.cmd` can install Python itself) |
 | Boot manager | **rEFInd** — if it is missing, the installer offers to install it for you |
 
 ### No rEFInd yet?
@@ -90,7 +90,7 @@ Nothing to do by hand: when rEFInd is not found, the installer asks *"rEFInd is 
 | **Secure Boot is on** | stops with an explanation — an unsigned rEFInd would not start; turn Secure Boot off or install rEFInd with shim/MOK yourself |
 | openSUSE | rEFInd is not in the official repositories — the installer points you to the [official download](https://www.rodsbooks.com/refind/getting.html) |
 | No Windows / another Linux than CachyOS | fine — the theme is installed and rEFInd picks the matching icons (`os_linux`, `os_ubuntu`, `os_fedora`, …) itself |
-| **Only Windows on the PC** | fine — the installer adds rEFInd from Windows by itself (one click in Theme Studio), see the [step-by-step guide](#-only-windows-on-your-pc-step-by-step-guide) |
+| **Only Windows on the PC** | fine — the installer adds rEFInd from Windows by itself (double-click `install-windows.cmd` or one click in Theme Studio), see the [step-by-step guide](#-only-windows-on-your-pc-step-by-step-guide) |
 
 The installer looks for rEFInd in `/boot/EFI/refind`, `/boot/efi/EFI/refind`, `/efi/EFI/refind` and on every mounted partition (or pass `--refind-dir`).
 
@@ -100,6 +100,15 @@ The installer looks for rEFInd in `/boot/EFI/refind`, `/boot/efi/EFI/refind`, `/
 
 > 📦 **Ready-made releases:** pre-built theme packages (4K / 1440p / 1080p) and the full installer archive are available on the **[Releases](https://github.com/Dismonder/refind-theme-ghoul-cyber/releases)** page.
 
+### ⚡ Easiest: ready-made installer
+
+| System | What to run |
+| :--- | :--- |
+| **Windows** | Download the repository ([ZIP](https://github.com/Dismonder/refind-theme-ghoul-cyber/archive/refs/heads/main.zip)), **unpack it** (right-click → Extract All; the installer refuses to run from inside the ZIP or from a network share) and double-click **`install-windows.cmd`**. It looks for a working Python 3.9+ and, if there is none, offers to install Python 3.12 with winget. Then it builds the theme for your screen and installs it with rEFInd — confirm the administrator prompt. When started by double-click, the window waits for a key at the end so you can read the result. |
+| **Linux** | Not a double-click file: open a terminal in the unpacked folder and run **`sh install-linux.sh`** (works without the executable bit; `./install-linux.sh` does too when it is executable). `sh install-linux.sh --dry-run` only shows what would happen. Needs Python 3.9+ and asks for your `sudo` password when it writes to the ESP. |
+
+Both pass extra options on, e.g. `install-windows.cmd --theme night-city`; relative paths in those options (`--config`, `--font`, ...) mean the folder you typed them in. On Windows the line "Restart the PC to see the new boot screen." appears only after a real installation. Your screen resolution, Pillow and the fonts are detected or installed automatically (with `--dry-run` nothing is installed).
+
 ### 1. Get the repository
 
 ```bash
@@ -108,7 +117,7 @@ cd refind-theme-ghoul-cyber
 ```
 
 ### 2. Dry run (recommended)
-Checks your environment, reads the telemetry and inspects the rEFInd loader without changing anything:
+Checks your environment, reads the telemetry and inspects the rEFInd loader without changing anything — it installs no packages either (if Pillow or a font is missing, it only says what a real run would install):
 
 ```bash
 python3 build_and_deploy_theme.py --dry-run
@@ -131,7 +140,7 @@ On Windows, or when you only want to generate the theme files without touching t
 ```bash
 python3 build_and_deploy_theme.py --build-only
 ```
-The files end up in `dist/ghoul-cyber/`.
+On Windows use `py` instead of `python3` (`py build_and_deploy_theme.py --build-only`). The files end up in `dist/ghoul-cyber/`.
 
 ---
 
@@ -158,13 +167,13 @@ include themes/ghoul-cyber/theme.conf
 
 ## 💻 Only Windows on your PC? Step-by-step guide
 
-You don't need Linux to get this boot screen — **one click in Theme Studio does everything**. **Your files are safe:** nothing on the Windows drive is formatted, shrunk or moved. Only about 1 MB of rEFInd plus the theme goes onto the hidden EFI partition, and Windows stays in the BIOS boot menu as a fallback.
+You don't need Linux to get this boot screen — **one double-click does everything**. **Your files are safe:** nothing on the Windows drive is formatted, shrunk or moved. Only about 1 MB of rEFInd plus the theme goes onto the hidden EFI partition, and Windows stays in the BIOS boot menu as a fallback.
 
 ### Step 1 — Save your BitLocker recovery key (just in case)
 Go to https://aka.ms/myrecoverykey, find your key and **write it down** or take a photo of it. The program pauses BitLocker itself before every boot change, so you should not need the key — but it is good to have.
 
-### Step 2 — Click "Build and install"
-Download **[Theme Studio](https://github.com/Dismonder/ghoul-cyber-theme-studio/releases/latest)**, pick a theme, set the resolution **to match your screen** (Settings → System → Display) and click **BUILD AND INSTALL**. Confirm the administrator prompt. The program then:
+### Step 2 — Run the installer
+Download the repository ([ZIP](https://github.com/Dismonder/refind-theme-ghoul-cyber/archive/refs/heads/main.zip)), **unpack it** and double-click **`install-windows.cmd`**. If Python is missing it offers to install it. Your screen resolution is detected automatically. Confirm the administrator prompt. The program then:
 
 1. checks that the PC runs in **UEFI** mode and that **Secure Boot** is off,
 2. downloads the official rEFInd 0.14.2 and checks its SHA-256 checksum,
@@ -173,14 +182,18 @@ Download **[Theme Studio](https://github.com/Dismonder/ghoul-cyber-theme-studio/
 5. adds a **new** *rEFInd* boot entry in front of *Windows Boot Manager* (which stays untouched),
 6. installs and activates the theme.
 
-<sub>Prefer the command line? `py build_and_deploy_theme.py --resolution 1920x1080 --install` (use your own resolution).</sub>
+**Prefer to pick a theme with a live preview?** Use **[Theme Studio](https://github.com/Dismonder/ghoul-cyber-theme-studio/releases/latest)** instead: pick a theme, set the resolution **to match your screen** (Settings → System → Display) and click **BUILD AND INSTALL**. It does the same steps.
+
+<sub>Prefer the command line? `py build_and_deploy_theme.py --install` (add `--resolution 1920x1080` only to force another size).</sub>
+
+> 🎧 A **Bluetooth** keyboard does not work in the boot menu (the firmware has no Bluetooth). If it is your only keyboard, the installer makes the menu start the last used system by itself instead of waiting forever — see [Bluetooth keyboards and mice](#-bluetooth-keyboards-and-mice).
 
 ### Step 3 — Only if the program says Secure Boot is on
 rEFInd is not signed by Microsoft, so it would not start with Secure Boot on — the program then installs nothing and only pauses BitLocker right away, so that turning Secure Boot off does not end with a recovery-key prompt.
 
 1. Open the BIOS/UEFI settings. Easiest: Command Prompt as administrator → `shutdown /r /fw /t 0` (or press `F2`, `F10`, `Del` or `Esc` right after power-on).
 2. Find **Secure Boot**, set it to **Disabled**, then save and exit (usually `F10`).
-3. Once Windows is back, click **BUILD AND INSTALL** again.
+3. Once Windows is back, run the installer (or click **BUILD AND INSTALL**) again.
 
 If the program says the PC runs in **Legacy BIOS** mode, rEFInd will not work on it.
 
@@ -190,7 +203,7 @@ You will see the Ghoul Cyber screen with a Windows tile. Press Enter (or wait a 
 ### Something wrong?
 - **Windows starts instead of rEFInd:** move *rEFInd* to the top of the boot order in the BIOS. Some laptops (often HP) ignore the order set from Windows — then add an entry in the BIOS by hand with the path `\EFI\refind\refind_x64.efi` (HP: *Customized Boot*). Do not rename or replace Microsoft's files.
 - **Black screen or rEFInd does not start:** right after power-on press the boot-menu key (`F12`, `F9` or `Esc`) and choose **Windows Boot Manager** — Windows starts normally.
-- **After a big Windows update Windows starts directly again:** click **BUILD AND INSTALL** once more — the program puts rEFInd first again.
+- **After a big Windows update Windows starts directly again:** run the installer (or click **BUILD AND INSTALL**) once more — the program puts rEFInd first again.
 - **No internet:** download `refind-bin-0.14.2.zip` from the [official rEFInd page](https://www.rodsbooks.com/refind/getting.html) and pass it: `py build_and_deploy_theme.py --install --refind-zip refind-bin-0.14.2.zip`.
 - **Undo everything:** `py build_and_deploy_theme.py --remove-refind` removes the *rEFInd* boot entry and the `EFI\refind` folder (theme included) — only if this program installed them. Then you can turn Secure Boot back on in the BIOS.
 
@@ -200,9 +213,10 @@ You will see the Ghoul Cyber screen with a Windows tile. Press Enter (or wait a 
 
 | Option | Description |
 | :--- | :--- |
-| `--resolution WIDTHxHEIGHT` | Target resolution (default `3840x2160`, also supports `2560x1440`, `1920x1080`) |
+| `--resolution WIDTHxHEIGHT` | Target 16:9 resolution (640x360 to 7680x4320). Without it: `layout.resolution` in `boot-config.json` (even `3840x2160`), else **your screen** snapped to the largest preset that fits it (presets: `3840x2160`, `2560x1440`, `1920x1080`, `1600x900`, `1280x720`; portrait panels are rotated first, a screen below 1280x720 gets `1280x720`), else `3840x2160` (also when the screen cannot be read — a `screen:` line then says so). The result is printed as `screen: ...`; `--check-config` follows the same rules |
+| `--bluetooth {auto,on,off}` | How to handle Bluetooth-only keyboards, see [Bluetooth](#-bluetooth-keyboards-and-mice) |
 | `--build-only` | Builds the theme into `dist/` without touching the ESP or the rEFInd config |
-| `--dry-run` | Checks the environment and prints the planned operations without modifying the disk |
+| `--dry-run` | Checks the environment and prints the planned operations without modifying the disk or installing anything |
 | `--non-interactive` | Fails instead of asking which Windows installation is DEV |
 | `--install-refind` | Linux: install rEFInd without asking when it is missing |
 | `--source-dir PATH` | Path to the directory with the raw source graphics |
@@ -210,11 +224,11 @@ You will see the Ghoul Cyber screen with a Windows tile. Press Enter (or wait a 
 | `--refind-dir PATH` | Path to the rEFInd directory on the mounted ESP |
 | `--cpu`, `--gpu`, `--ram`, `--nvme` | Manually override the telemetry text printed on the wallpaper |
 | `--secure-boot {auto,on,off}` | Manually set the Secure Boot indicator |
-| `--font PATH` | Path to a custom TTF/OTF font |
+| `--font PATH` | Path to a custom TTF/OTF font, used for every generated image (a missing or invalid file stops the run) |
 | `--theme NAME` | Visual theme from `themes/` (default `ghoul-cyber`) |
 | `--list-themes` | Prints the available themes |
 | `--config PATH` | Settings file (default: `boot-config.json` next to the script, if present) |
-| `--check-config` | Validates the settings and prints the generated `theme.conf` |
+| `--check-config` | Validates the settings and prints the `theme.conf` a build would install (detected screen and Bluetooth protection included) |
 | `--install` | Windows: also install the built theme into rEFInd (asks for UAC); installs rEFInd itself first if it is missing |
 | `--refind-zip FILE` | Windows: use a downloaded `refind-bin-0.14.2.zip` instead of downloading it |
 | `--remove-refind` | Windows: remove the rEFInd this program installed (boot entry, `EFI\refind` and the theme) |
@@ -237,10 +251,11 @@ One JSON file controls the layout, what is shown and how rEFInd behaves. Theme S
 
 | Section | What you can change |
 | :--- | :--- |
-| `layout` | screen resolution (icons scale with it automatically), how many system tiles are visible at once (the rest scroll by one), scroll arrows on/off (off by default), tile and tool icon size, selection frame size, artwork scale / brightness, how much the art is dimmed under the UI |
+| `layout` | screen resolution (one of the presets, icons scale with it automatically; the screen is detected when it is not set), how many system tiles are visible at once (the rest scroll by one), scroll arrows on/off (off by default), tile and tool icon size, selection frame size, artwork scale / brightness, how much the art is dimmed under the UI |
 | `hud` | accent colour, title / tagline / kanji column (on/off and own text), which hardware rows are shown, up to 4 own text rows, status line and its text, decorations, key-hint bar, scanlines, glitch bars, the original Ghoul overlay |
 | `cards` | numbers on the OS tiles on/off, and their order (empty = automatic: your menu entries first, then the systems found on this PC; tiles left out of the list get no number) |
 | `refind` | timeout, default entry (`+` = last booted), how many tools the bottom row shows at most (most important first — rEFInd never scrolls that row), which tools are shown (default: BIOS, reboot, power, about, boot order, hidden entries + every tool that exists), extra tools to add from your distribution's packages into `EFI/tools` (EFI Shell: Arch/CachyOS, Debian/Ubuntu; MemTest86+: Arch, Debian/Ubuntu — CachyOS has no EFI build), hidden UI elements, where to scan, mouse / touch, skipped folders and files, maximum number of entries |
+| `input` | `bluetooth`: `auto` (default), `on` or `off` — how the boot menu copes with a Bluetooth-only keyboard, see [Bluetooth keyboards and mice](#-bluetooth-keyboards-and-mice) |
 | `entries` | your own menu entries: name, tile (`cachyos`, `win_dev`, `win_game`, `windows`, `linux`, …), EFI loader, partition and kernel options |
 
 ```bash
@@ -296,7 +311,26 @@ A preview of each theme is in `themes/<name>/preview.jpg`. To make your own, add
 
 ---
 
+## 🎧 Bluetooth keyboards and mice
+
+rEFInd runs **before** Windows or Linux, and PC firmware has no Bluetooth — so a Bluetooth keyboard or mouse does nothing in the boot menu (it starts working once the system is up). Keyboards with a **USB receiver/dongle** (Logitech Unifying/Bolt, most gaming sets) and wired or built-in laptop keyboards work fine. In `auto` mode a keyboard interface that belongs to a mouse or its receiver does not count as a wired keyboard, and Bluetooth headsets (media keys) are not treated as input; on Windows `auto` therefore cannot tell a keyboard receiver from a mouse receiver while a Bluetooth keyboard is present — use `--bluetooth on` then. If the keyboards cannot be listed at all, `auto` changes nothing and the installer says so; use `--bluetooth on` on a Bluetooth-only PC.
+
+The installer checks which keyboards are connected (`input.bluetooth`, default `auto`):
+
+| Situation | What the installer does |
+| :--- | :--- |
+| Bluetooth **and** a wired/built-in keyboard | nothing changes — it reminds you to use the wired one in the menu |
+| **Only** Bluetooth input | the menu never waits forever: if `timeout` was `0` it becomes 10 s, and with no default system set it starts the **last used** one (`default_selection +`). The boot screen shows `BT INPUT: OFFLINE PRE-BOOT // AUTO-BOOT 10s` (with the real timeout; plain `AUTO-BOOT` when it is negative) — but only when `hud.custom_lines` has a free row (at most 4 own rows); with 4 own rows the hint is skipped and the installer says so. Plug in any USB keyboard to pick another system |
+| `--bluetooth on` | forces this protection: the same as above even when nothing is detected (e.g. the keyboard was off during the install) |
+| `--bluetooth off` | no changes at all |
+
+The same setting is in `boot-config.json` as `"input": {"bluetooth": "auto"}`.
+
+---
+
 ## 🛠️ Troubleshooting
+
+**The keyboard does nothing in the boot menu** — it is probably a Bluetooth keyboard; see [Bluetooth keyboards and mice](#-bluetooth-keyboards-and-mice).
 
 **Windows or GRUB boots instead of rEFInd** — move rEFInd to the front of the UEFI boot order (or do it in your BIOS):
 

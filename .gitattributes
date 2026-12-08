@@ -1,3 +1,7 @@
 # Kept in the repository, left out of release archives (git archive)
 ai_icons/legacy export-ignore
 themes/*/card_linux_gnu.png export-ignore
+
+# Launchers: cmd needs CRLF, sh needs LF
+*.cmd text eol=crlf
+*.sh text eol=lf
