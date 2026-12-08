@@ -1,0 +1,2 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - hud.tagline_text: text up to 40 characters, no quotes or braces

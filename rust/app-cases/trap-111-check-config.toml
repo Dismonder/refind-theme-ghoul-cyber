@@ -1,0 +1,4 @@
+bin.name = "build_and_deploy_theme"
+args = ["--check-config", "--no-config", "--resolution", "1920x1080", "--bluetooth", "héllo wörld", "--dry-run", "--non-interactive", "--source-dir", ".", "--output-dir", "out", "--refind-dir", "efi-dir", "--refind-zip", "refind.zip", "--font", "font.ttf"]
+status.code = 2
+fs.sandbox = true

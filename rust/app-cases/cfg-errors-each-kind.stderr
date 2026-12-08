@@ -1,0 +1,18 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - layout.scroll_arrows: must be true or false
+  - layout.icon_size: must be a number
+  - layout.tool_size: must be between 0 and 512
+  - layout.selection_scale: must be between 1 and 1.5
+  - layout.resolution: must be one of 3840x2160, 2560x1440, 1920x1080, 1600x900, 1280x720
+  - hud.accent: invalid color (expected #RRGGBB): red
+  - hud.title_text: text up to 40 characters, no quotes or braces
+  - hud.hardware_lines: must be a list with items from: uefi, cpu, ram, gpu, nvme
+  - hud.custom_lines: up to 4 lines of 60 characters
+  - hud.status_text: text up to 40 characters, no quotes or braces
+  - hud.title: must be true or false
+  - cards.order: must be a list of distinct items from: win_dev, win_game, cachyos, linux, windows, arch
+  - refind.hideui: must be a list with items from: banner, label, singleuser, safemode, hwtest, hints, editor, badges
+  - refind.scanfor: must be a list with items from: internal, external, optical, netboot, manual, firmware, hdbios, biosexternal, cd
+  - refind.dont_scan_dirs: text up to 200 characters, no quotes or braces
+  - refind.max_tags: must be between 0 and 30
+  - input.bluetooth: must be one of auto, on, off

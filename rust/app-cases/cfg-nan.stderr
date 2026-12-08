@@ -1,0 +1,2 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - layout.art_scale: must be a number

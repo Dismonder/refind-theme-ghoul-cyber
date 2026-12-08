@@ -1,0 +1,174 @@
+[[bind]]
+obligation = "env:SystemRoot"
+cases = ["cli:build-no-font-systemroot"]
+reason = "really read by the font search when WINDIR is empty: `build-no-font-systemroot` (exit 2, ignored by the reader). Also read by `_bcdedit` and the curl download (machine paths, `deploy/src/tests/misc.rs::curl_download_is_bounded`)."
+
+[[bind]]
+obligation = "env:WINDIR"
+cases = ["cli:build-no-font-windir"]
+reason = "really read by the font search: recorded as `build-no-font-windir` (and `trap-*` of it), but it exits 2 (\"no monospace font found\"), which the tool's reader ignores. Rust: `render/src/types.rs::windows_dir`, test `render/tests/errors.rs::messages_match_python`."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--bluetooth"
+cases = ["cli:bad-version", "cli:cfg-bom", "cli:cfg-dollar-key", "cli:cfg-dotted-keys"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--build-only"
+cases = ["cli:check-build-only-flag"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--check-config"
+cases = ["cli:bad-version", "cli:cfg-bom", "cli:cfg-dollar-key", "cli:cfg-dotted-keys"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--config"
+cases = ["cli:bad-version", "cli:cfg-bom", "cli:cfg-dollar-key", "cli:cfg-dotted-keys"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--cpu"
+cases = ["cli:check-hw-overrides"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--dry-run"
+cases = ["cli:check-inert-flags"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--font"
+cases = ["cli:check-inert-flags"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--gpu"
+cases = ["cli:check-hw-overrides"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--list-themes"
+cases = ["cli:list-themes", "cli:list-wins-over-check"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--no-config"
+cases = ["cli:check-4k", "cli:check-bt-on", "cli:check-build-only-flag", "cli:check-fhd"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--non-interactive"
+cases = ["cli:check-inert-flags", "cli:link-non-interactive"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--nvme"
+cases = ["cli:check-hw-overrides"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--output-dir"
+cases = ["cli:check-build-only-flag", "cli:check-inert-flags"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--ram"
+cases = ["cli:check-hw-overrides"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--refind-dir"
+cases = ["cli:check-inert-flags"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--refind-zip"
+cases = ["cli:check-inert-flags"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--resolution"
+cases = ["cli:bad-version", "cli:cfg-bom", "cli:cfg-dollar-key", "cli:cfg-duplicate-keys"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--secure-boot"
+cases = ["cli:check-hw-overrides", "cli:check-secure-boot-auto"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--source-dir"
+cases = ["cli:check-inert-flags", "cli:link-source-dir"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--theme"
+cases = ["cli:cfg-theme-flag-wins", "cli:check-theme", "cli:check-theme-equals", "cli:check-unknown-theme"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "flag:build_and_deploy_theme.py#--uefi-version"
+cases = ["cli:check-hw-overrides"]
+reason = "An exit-0 recorded case passes this flag (obligations-review.md section c1); the tool cannot link it because build_and_deploy_theme.py reads sys.argv directly (section 1)."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#_ensure_graphics_dependencies:raise ThemeError( \"no monospace font found (Cascadia Mono, C"
+cases = ["cli:build-no-font-systemroot", "cli:build-no-font-windir"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#load_options:raise ThemeError(f\"invalid configuration {path}:\\n - \" + \"\\n"
+cases = ["cli:bad-type", "cli:build-config-invalid", "cli:cfg-big-int"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#load_skin:raise ThemeError(f\"unknown theme '{name}'; available: {avail"
+cases = ["cli:build-bad-theme-name", "cli:build-config-theme-unknown", "cli:build-unknown-theme"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#parse_hex_color:raise ThemeError(f\"invalid color (expected #RRGGBB): {value}"
+cases = ["cli:build-config-invalid", "cli:cfg-errors-each-kind"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#read_json_file:raise ThemeError(f\"{what} {path} is nested too deeply\") from"
+cases = ["cli:cfg-deep-nesting", "cli:cfg-nesting-2998"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError( f\"must be between {spec.minimum:g} and {sp"
+cases = ["cli:cfg-big-int", "cli:cfg-errors-each-kind"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError( f\"text up to {spec.max_len} characters, no"
+cases = ["cli:cfg-control-in-text", "cli:cfg-errors-each-kind"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError(\"must be a list of up to 16 entries\")"
+cases = ["cli:cfg-entries-not-list", "cli:cfg-entries-too-many"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError(\"must be a number\")"
+cases = ["cli:bad-type", "cli:build-config-invalid", "cli:cfg-bool-as-number"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError(\"must be true or false\")"
+cases = ["cli:cfg-errors-each-kind"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError(f\"must be one of {', '.join(spec.choices)}\""
+cases = ["cli:cfg-errors-each-kind", "cli:cfg-resolution-choice"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."
+
+[[bind]]
+obligation = "error:build_and_deploy_theme.py#validate_options:raise ValueError(f\"up to 4 lines of {spec.max_len} character"
+cases = ["cli:cfg-errors-each-kind"]
+reason = "The recorded case prints this error message (obligations-review.md section c2); the tool cannot link it because the message is not a plain string literal or not an exported function of a bridged unit."

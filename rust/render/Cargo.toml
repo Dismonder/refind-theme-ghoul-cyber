@@ -1,0 +1,17 @@
+[package]
+name = "render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Rust port of the image rendering half of build_and_deploy_theme.py, on top of pilkit"
+
+[dependencies]
+pilkit = { path = "../pilkit" }
+# the option/theme.conf logic is ported there; builder-core is its plain-library face (no PyO3)
+builder-core = { path = "../builder-core" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"

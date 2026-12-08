@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+# Template, not submitted. The three files of a winget manifest go to
+# manifests/d/Dismonder/GhoulCyber/<version>/ of microsoft/winget-pkgs after a release exists:
+# set the version, the URL and the hash (SHA256SUMS.txt of the release), then `winget validate <folder>`.
+# (`wingetcreate update Dismonder.GhoulCyber --version <v> --urls <url>` does the same from the previous version.)
+PackageIdentifier: Dismonder.GhoulCyber
+PackageVersion: 3.0.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0

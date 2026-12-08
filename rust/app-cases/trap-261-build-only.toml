@@ -1,0 +1,6 @@
+bin.name = "build_and_deploy_theme"
+args = ["--build-only", "--no-config", "--resolution", "1920x1080", "--bluetooth", "off", "--theme", "héllo wörld", "--output-dir", "out"]
+env.add.SystemRoot = "C:/ghoul-no-such-windows"
+env.add.WINDIR = ""
+status.code = 2
+fs.sandbox = true

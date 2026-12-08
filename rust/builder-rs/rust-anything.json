@@ -1,0 +1,1124 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "build_and_deploy_theme.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "builder-rs",
+  "exports": [
+    {
+      "name": "parse_hex_color",
+      "file": "build_and_deploy_theme.py",
+      "line": 443,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "default_options",
+      "file": "build_and_deploy_theme.py",
+      "line": 918,
+      "params": [],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "nest_options",
+      "file": "build_and_deploy_theme.py",
+      "line": 938,
+      "params": [
+        {
+          "name": "flat",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate_options",
+      "file": "build_and_deploy_theme.py",
+      "line": 991,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "icon_geometry",
+      "file": "build_and_deploy_theme.py",
+      "line": 1187,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "resolution",
+          "ts_type": "Resolution",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shown_tools",
+      "file": "build_and_deploy_theme.py",
+      "line": 1199,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "visible_tiles",
+      "file": "build_and_deploy_theme.py",
+      "line": 1206,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "resolution",
+          "ts_type": "Resolution",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render_theme_conf",
+      "file": "build_and_deploy_theme.py",
+      "line": 1212,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "resolution",
+          "ts_type": "Resolution",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_resolution",
+      "file": "build_and_deploy_theme.py",
+      "line": 1275,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Resolution",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ellipsize",
+      "file": "build_and_deploy_theme.py",
+      "line": 2447,
+      "params": [
+        {
+          "name": "draw",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "font",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max_width",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "hud_text_lines",
+      "file": "build_and_deploy_theme.py",
+      "line": 2826,
+      "params": [
+        {
+          "name": "hardware",
+          "ts_type": "HardwareInfo",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "auto_card_order",
+      "file": "build_and_deploy_theme.py",
+      "line": 3342,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "detected",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_windows_cim",
+      "file": "build_and_deploy_theme.py",
+      "line": 3638,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "HardwareInfo",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_linux_telemetry",
+      "file": "build_and_deploy_theme.py",
+      "line": 3704,
+      "params": [
+        {
+          "name": "outputs",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "files",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "HardwareInfo",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply_hardware_overrides",
+      "file": "build_and_deploy_theme.py",
+      "line": 3791,
+      "params": [
+        {
+          "name": "info",
+          "ts_type": "HardwareInfo",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "overrides",
+          "ts_type": "HardwareOverrides",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "HardwareInfo",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "snap_resolution",
+      "file": "build_and_deploy_theme.py",
+      "line": 3925,
+      "params": [
+        {
+          "name": "width",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "height",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Resolution | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_linux_input_devices",
+      "file": "build_and_deploy_theme.py",
+      "line": 4006,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "InputDevices",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_windows_input_devices",
+      "file": "build_and_deploy_theme.py",
+      "line": 4075,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "InputDevices",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply_bluetooth_policy",
+      "file": "build_and_deploy_theme.py",
+      "line": 4138,
+      "params": [
+        {
+          "name": "options",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devices",
+          "ts_type": "InputDevices | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_efibootmgr",
+      "file": "build_and_deploy_theme.py",
+      "line": 4620,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "BootEntry[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_lsblk",
+      "file": "build_and_deploy_theme.py",
+      "line": 4645,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, Record<string, unknown>>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "enrich_boot_entries",
+      "file": "build_and_deploy_theme.py",
+      "line": 4674,
+      "params": [
+        {
+          "name": "entries",
+          "ts_type": "BootEntry[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "devices",
+          "ts_type": "Record<string, Record<string, unknown>>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "BootEntry[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "icon_path_for_loader",
+      "file": "build_and_deploy_theme.py",
+      "line": 4859,
+      "params": [
+        {
+          "name": "loader_path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "update_managed_config",
+      "file": "build_and_deploy_theme.py",
+      "line": 5043,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "deployment_plan_to_json",
+      "file": "build_and_deploy_theme.py",
+      "line": 5180,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "DeploymentPlan",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "find_firmware_entry",
+      "file": "build_and_deploy_theme.py",
+      "line": 6391,
+      "params": [
+        {
+          "name": "listing",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "loader",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "firmware_display_order",
+      "file": "build_and_deploy_theme.py",
+      "line": 6407,
+      "params": [
+        {
+          "name": "listing",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "configure_geometry",
+      "file": "build_and_deploy_theme.py",
+      "line": 196,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "list_skins",
+      "file": "build_and_deploy_theme.py",
+      "line": 451,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "load_skin",
+      "file": "build_and_deploy_theme.py",
+      "line": 459,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "read_json_file",
+      "file": "build_and_deploy_theme.py",
+      "line": 1105,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "load_options",
+      "file": "build_and_deploy_theme.py",
+      "line": 1128,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "save_options",
+      "file": "build_and_deploy_theme.py",
+      "line": 1141,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "create_parser",
+      "file": "build_and_deploy_theme.py",
+      "line": 1288,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "discover_assets",
+      "file": "build_and_deploy_theme.py",
+      "line": 1391,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "open_rgba",
+      "file": "build_and_deploy_theme.py",
+      "line": 1446,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "meaningful_bbox",
+      "file": "build_and_deploy_theme.py",
+      "line": 1466,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "crop_square",
+      "file": "build_and_deploy_theme.py",
+      "line": 1487,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "resize_asset",
+      "file": "build_and_deploy_theme.py",
+      "line": 1499,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "find_font",
+      "file": "build_and_deploy_theme.py",
+      "line": 1508,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "is_monospace_font_available",
+      "file": "build_and_deploy_theme.py",
+      "line": 1538,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_reboot_icon",
+      "file": "build_and_deploy_theme.py",
+      "line": 1547,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_cyber_selection_frame",
+      "file": "build_and_deploy_theme.py",
+      "line": 1569,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "find_cjk_font",
+      "file": "build_and_deploy_theme.py",
+      "line": 1638,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_cyber_card",
+      "file": "build_and_deploy_theme.py",
+      "line": 1821,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_cyber_icon",
+      "file": "build_and_deploy_theme.py",
+      "line": 1942,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "tool_card",
+      "file": "build_and_deploy_theme.py",
+      "line": 2494,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "load_ai_icon",
+      "file": "build_and_deploy_theme.py",
+      "line": 2550,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "recolor_accent",
+      "file": "build_and_deploy_theme.py",
+      "line": 2656,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_background",
+      "file": "build_and_deploy_theme.py",
+      "line": 2843,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "detect_card_number",
+      "file": "build_and_deploy_theme.py",
+      "line": 3089,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "card_number_for",
+      "file": "build_and_deploy_theme.py",
+      "line": 3207,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "apply_card_number",
+      "file": "build_and_deploy_theme.py",
+      "line": 3227,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "detect_systems",
+      "file": "build_and_deploy_theme.py",
+      "line": 3313,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "card_numbers",
+      "file": "build_and_deploy_theme.py",
+      "line": 3354,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "render_preview",
+      "file": "build_and_deploy_theme.py",
+      "line": 3427,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "run_command",
+      "file": "build_and_deploy_theme.py",
+      "line": 3603,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "collect_linux_outputs",
+      "file": "build_and_deploy_theme.py",
+      "line": 3827,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "collect_linux_files",
+      "file": "build_and_deploy_theme.py",
+      "line": 3855,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "detect_hardware",
+      "file": "build_and_deploy_theme.py",
+      "line": 3876,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "detect_screen_resolution",
+      "file": "build_and_deploy_theme.py",
+      "line": 3973,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "detect_input_devices",
+      "file": "build_and_deploy_theme.py",
+      "line": 4119,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "sha256_file",
+      "file": "build_and_deploy_theme.py",
+      "line": 4200,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "validate_theme",
+      "file": "build_and_deploy_theme.py",
+      "line": 4228,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "publish_owned_theme",
+      "file": "build_and_deploy_theme.py",
+      "line": 4305,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "build_theme",
+      "file": "build_and_deploy_theme.py",
+      "line": 4341,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "assign_boot_roles",
+      "file": "build_and_deploy_theme.py",
+      "line": 4718,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "find_cachyos_kernel",
+      "file": "build_and_deploy_theme.py",
+      "line": 4870,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "find_refind_dir",
+      "file": "build_and_deploy_theme.py",
+      "line": 4977,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "copy_owned_theme",
+      "file": "build_and_deploy_theme.py",
+      "line": 5163,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "deployment_plan_from_json",
+      "file": "build_and_deploy_theme.py",
+      "line": 5216,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "missing_linux_dependencies",
+      "file": "build_and_deploy_theme.py",
+      "line": 5289,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "linux_package_manager",
+      "file": "build_and_deploy_theme.py",
+      "line": 5304,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "bootstrap_linux_dependencies",
+      "file": "build_and_deploy_theme.py",
+      "line": 5315,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "install_packages",
+      "file": "build_and_deploy_theme.py",
+      "line": 5339,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "ensure_volume_mounted",
+      "file": "build_and_deploy_theme.py",
+      "line": 5387,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "apply_deployment",
+      "file": "build_and_deploy_theme.py",
+      "line": 5448,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "is_uefi_boot",
+      "file": "build_and_deploy_theme.py",
+      "line": 5667,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "secure_boot_enabled",
+      "file": "build_and_deploy_theme.py",
+      "line": 5671,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "plan_extra_tools",
+      "file": "build_and_deploy_theme.py",
+      "line": 5820,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "install_refind",
+      "file": "build_and_deploy_theme.py",
+      "line": 5890,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "run_linux_deploy",
+      "file": "build_and_deploy_theme.py",
+      "line": 5948,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "list_windows_esps",
+      "file": "build_and_deploy_theme.py",
+      "line": 6180,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "mounted_windows_esps",
+      "file": "build_and_deploy_theme.py",
+      "line": 6200,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "windows_native_machine",
+      "file": "build_and_deploy_theme.py",
+      "line": 6280,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "windows_efi_arch",
+      "file": "build_and_deploy_theme.py",
+      "line": 6311,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "windows_firmware_is_uefi",
+      "file": "build_and_deploy_theme.py",
+      "line": 6338,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "windows_secure_boot_enabled",
+      "file": "build_and_deploy_theme.py",
+      "line": 6350,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "entry_on_other_partition",
+      "file": "build_and_deploy_theme.py",
+      "line": 6428,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "pause_bitlocker",
+      "file": "build_and_deploy_theme.py",
+      "line": 6451,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "fetch_refind_zip",
+      "file": "build_and_deploy_theme.py",
+      "line": 6559,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "refind_files_from_zip",
+      "file": "build_and_deploy_theme.py",
+      "line": 6613,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "ensure_refind_boot_entry",
+      "file": "build_and_deploy_theme.py",
+      "line": 6675,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "install_refind_windows",
+      "file": "build_and_deploy_theme.py",
+      "line": 6763,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "remove_refind_windows",
+      "file": "build_and_deploy_theme.py",
+      "line": 6850,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "install_theme_windows",
+      "file": "build_and_deploy_theme.py",
+      "line": 6877,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "run_windows_install",
+      "file": "build_and_deploy_theme.py",
+      "line": 6946,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "run_windows_remove",
+      "file": "build_and_deploy_theme.py",
+      "line": 6969,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "elevation_script",
+      "file": "build_and_deploy_theme.py",
+      "line": 7037,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "resolve_build_settings",
+      "file": "build_and_deploy_theme.py",
+      "line": 7212,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "main",
+      "file": "build_and_deploy_theme.py",
+      "line": 7242,
+      "reason": "touches the machine or takes images; proven by app cases and ported tests"
+    },
+    {
+      "name": "PackageManager",
+      "file": "build_and_deploy_theme.py",
+      "line": 239,
+      "reason": "class: decorated with `@dataclass`, public class attribute `install`, public class attribute `names`, public class attribute `refresh`"
+    },
+    {
+      "name": "ThemeError",
+      "file": "build_and_deploy_theme.py",
+      "line": 345,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "RefindUnreadableError",
+      "file": "build_and_deploy_theme.py",
+      "line": 349,
+      "reason": "class: inherits from ThemeError"
+    },
+    {
+      "name": "PillowRerun",
+      "file": "build_and_deploy_theme.py",
+      "line": 353,
+      "reason": "class: inherits from Exception, public attribute `code`"
+    },
+    {
+      "name": "Resolution",
+      "file": "build_and_deploy_theme.py",
+      "line": 362,
+      "reason": "class: decorated with `@dataclass`, public class attribute `height`, public class attribute `width`, special method `__str__`"
+    },
+    {
+      "name": "HardwareOverrides",
+      "file": "build_and_deploy_theme.py",
+      "line": 371,
+      "reason": "class: decorated with `@dataclass`, public class attribute `cpu`, public class attribute `gpu`, public class attribute `nvme`, public class attribute `ram`, public class attribute `secure_boot`, public class attribute `uefi_version`"
+    },
+    {
+      "name": "HardwareInfo",
+      "file": "build_and_deploy_theme.py",
+      "line": 381,
+      "reason": "class: decorated with `@dataclass`, public class attribute `cpu`, public class attribute `gpu`, public class attribute `nvme`, public class attribute `ram`, public class attribute `secure_boot`, public class attribute `uefi_version`"
+    },
+    {
+      "name": "BootEntry",
+      "file": "build_and_deploy_theme.py",
+      "line": 391,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bootnum`, public class attribute `device`, public class attribute `fs_label`, public class attribute `label`, public class attribute `loader_path`, public class attribute `mount_points`, public class attribute `part_label`, public class attribute `partuuid`, public class attribute `size`"
+    },
+    {
+      "name": "BootTarget",
+      "file": "build_and_deploy_theme.py",
+      "line": 404,
+      "reason": "class: decorated with `@dataclass`, public class attribute `device`, public class attribute `loader_path`, public class attribute `mount_point`, public class attribute `partuuid`, public class attribute `role`, public class attribute `source_icon`"
+    },
+    {
+      "name": "DeploymentPlan",
+      "file": "build_and_deploy_theme.py",
+      "line": 414,
+      "reason": "class: decorated with `@dataclass`, public class attribute `invoking_gid`, public class attribute `invoking_uid`, public class attribute `refind_dir`, public class attribute `targets`, public class attribute `theme_source`, public class attribute `tools`"
+    },
+    {
+      "name": "ThemeBuild",
+      "file": "build_and_deploy_theme.py",
+      "line": 424,
+      "reason": "class: decorated with `@dataclass`, public class attribute `files`, public class attribute `output_dir`, public class attribute `resolution`"
+    },
+    {
+      "name": "Skin",
+      "file": "build_and_deploy_theme.py",
+      "line": 431,
+      "reason": "class: decorated with `@dataclass`, public class attribute `accent`, public class attribute `art_brightness`, public class attribute `art`, public class attribute `kanji`, public class attribute `name`, public class attribute `tagline`, public class attribute `title`"
+    },
+    {
+      "name": "OptionSpec",
+      "file": "build_and_deploy_theme.py",
+      "line": 573,
+      "reason": "class: decorated with `@dataclass`, public class attribute `choices`, public class attribute `default`, public class attribute `group`, public class attribute `help`, public class attribute `key`, public class attribute `kind`, public class attribute `label`, public class attribute `max_len`, public class attribute `maximum`, public class attribute `minimum`"
+    },
+    {
+      "name": "CardNumber",
+      "file": "build_and_deploy_theme.py",
+      "line": 3039,
+      "reason": "class: decorated with `@dataclass`, public class attribute `background`, public class attribute `box`, public class attribute `colour`, public class attribute `glow`, public class attribute `ink`, public class attribute `stroke`"
+    },
+    {
+      "name": "InputDevices",
+      "file": "build_and_deploy_theme.py",
+      "line": 3987,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bluetooth`, public class attribute `wired_keyboard`"
+    },
+    {
+      "name": "FileTransaction",
+      "file": "build_and_deploy_theme.py",
+      "line": 5061,
+      "reason": "class: touches the machine or takes images; proven by app cases and ported tests"
+    }
+  ],
+  "end_state": "scaffold"
+}

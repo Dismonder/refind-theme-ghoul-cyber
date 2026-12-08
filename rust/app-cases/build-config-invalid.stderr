@@ -1,0 +1,3 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - refind.timeout: must be a number
+  - hud.accent: invalid color (expected #RRGGBB): red

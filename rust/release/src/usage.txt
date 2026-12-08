@@ -1,0 +1,4 @@
+usage: make_release.py [-h] [--version VERSION] [--out OUT]
+                       [--themes [THEMES ...]]
+                       [--resolutions [{4k,1440p,1080p} ...]] [--jobs JOBS]
+                       [--no-prebuilt]

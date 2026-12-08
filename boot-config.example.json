@@ -1,6 +1,7 @@
 {
   "version": 1,
   "theme": "night-city",
+  "boot_manager": "refind",
   "hud": {
     "hardware_lines": [
       "cpu",
@@ -23,6 +24,9 @@
     "timeout": 5,
     "default_selection": "+",
     "enable_mouse": true
+  },
+  "input": {
+    "bluetooth": "auto"
   },
   "entries": [
     {

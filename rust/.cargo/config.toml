@@ -1,0 +1,16 @@
+# freetype-sys 0.23.0 (feature `bundled`, pulled in by rust/pilkit) compiles libpng with
+# `-I libz-sys/src/zlib`, a path that does not exist in the crates.io package, so the C compiler
+# cannot find zlib.h. libz-sys ships the headers in `src/zlib` and Cargo unpacks every registry
+# crate next to the others (`registry/src/<index>/<crate>-<version>/`), while a build script runs
+# with its own package folder as the working directory. The path below is therefore relative to
+# `freetype-sys-0.23.0/` and reaches the sibling crate on any machine and OS, whatever CARGO_HOME is.
+# It names libz-sys 1.1.33 as pinned in Cargo.lock: after `cargo update` moves libz-sys (or
+# freetype-sys gets a fix for this), the build says "zlib.h: No such file", then adjust or drop this line.
+[env]
+CFLAGS = "-I../libz-sys-1.1.33/src/zlib"
+
+# The Windows program links the C runtime statically, so it starts on a PC without the Visual C++
+# Redistributable (the cc crate follows this feature for the bundled FreeType, libpng and zlib).
+# `release.yml` and `ci.yml` check that the exe imports no VCRUNTIME140 / MSVCP140 / api-ms-win-crt DLL.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

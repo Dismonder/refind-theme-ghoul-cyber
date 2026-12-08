@@ -1,0 +1,2 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - configuration root must be a JSON object

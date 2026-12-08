@@ -1,0 +1,172 @@
+name: CI
+
+# Every push and pull request: the Rust workspace on Windows and Ubuntu, the Python reference
+# implementation and the launchers, and the UEFI boot manager build. Releases are made by release.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest hosted Ubuntu: the same image that builds the release tarball
+        os: [windows-latest, ubuntu-22.04]
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+
+      # the default TEMP of a Windows runner has an 8.3 component (RUNNER~1); tests compare paths
+      # with the resolved long form, so give them a temp folder without one
+      - name: Temp folder without a short name
+        if: runner.os == 'Windows'
+        run: |
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # the UEFI target is for `cargo xtask build`, which makes the boot manager image the program embeds
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --target x86_64-unknown-uefi && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust
+            rust/bootmgr
+
+      - name: Fonts (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+
+      # The text goldens of rust/pilkit (tests/golden/manifest.json) were made by Pillow 12.1.1 with
+      # these Windows fonts, and the whole-build references of rust/render (reference/, made by
+      # `tools/make_reference.py`) are git-ignored (rust/render/.gitignore); the render tests compare
+      # with the committed rust/render/tests/data/reference-hashes.json instead, and skip themselves
+      # (printing "SKIPPED: fonts differ") where the recorded font files are missing, as on Ubuntu. The
+      # pilkit text goldens are skipped by name where the Windows fonts are missing.
+      - name: Choose the tests that need the reference machine
+        run: |
+          pilkit_skip=""
+          render_skip=""
+          fonts=yes
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            for f in CascadiaMono.ttf consola.ttf cour.ttf lucon.ttf msgothic.ttc YuGothR.ttc; do
+              [ -f "/c/Windows/Fonts/$f" ] || { fonts=no; echo "::warning::missing /c/Windows/Fonts/$f"; }
+            done
+          else
+            fonts=no
+          fi
+          if [ "$fonts" = no ]; then
+            pilkit_skip="--skip text_metrics_exact --skip glyph_pixels_measured"
+          fi
+          echo "PILKIT_SKIP=$pilkit_skip" >> "$GITHUB_ENV"
+
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --exclude render -- $PILKIT_SKIP
+
+      - name: "Tests of render (release build, the images are large)"
+        run: cargo test --release -p render -- --nocapture
+
+      # The image first (rust/app/build.rs embeds rust/bootmgr/target/ghoulx64.efi), then the program.
+      - name: Boot manager image (cargo xtask build)
+        working-directory: rust/bootmgr
+        run: |
+          cargo xtask build
+          test -s target/ghoulx64.efi
+
+      - name: Release binaries start
+        run: |
+          cargo build --release -p build_and_deploy_theme -p make_release
+          exe=target/release/build_and_deploy_theme
+          [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
+          GHOUL_CYBER_HOME="$GITHUB_WORKSPACE" "$exe" --list-themes | head -n 3
+
+      - name: The program embeds the boot manager (--boot-manager native writes ghoulx64.efi)
+        run: |
+          exe=target/release/build_and_deploy_theme
+          [ "$RUNNER_OS" = Windows ] && exe=$exe.exe
+          python "$GITHUB_WORKSPACE/packaging/package.py" check-native --binary "$exe" --home "$GITHUB_WORKSPACE"
+
+      - name: The Windows exe links the C runtime statically
+        if: runner.os == 'Windows'
+        run: python "$GITHUB_WORKSPACE/packaging/package.py" check-crt --binary target/release/build_and_deploy_theme.exe
+
+  python:
+    name: Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the reference implementation and its tests, as before
+          - os: ubuntu-latest
+            tests: tests -k "not Studio" packaging
+          # the cmd.exe launcher tests only run on Windows
+          - os: windows-latest
+            tests: tests/test_launchers.py packaging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fonts (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+      - run: python -m pip install --upgrade pip && python -m pip install pillow pytest
+      - name: Tests
+        shell: bash
+        env:
+          FUZZ_ROUNDS: "10"
+        run: python -m pytest -q ${{ matrix.tests }}
+
+  bootmgr:
+    name: Boot manager (UEFI build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust/bootmgr
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal --target x86_64-unknown-uefi && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/bootmgr
+      - name: Build for x86_64-unknown-uefi
+        run: cargo build --release -p bootmgr-efi -p dummy-loader --target x86_64-unknown-uefi
+      - name: Core tests
+        run: cargo test -p bootmgr-core
+      # TODO: `cargo xtask proof` (14 QEMU scenarios) needs `sudo apt-get install -y qemu-system-x86 ovmf`
+      # and the xtask to find qemu/OVMF on Linux; it hard-codes the Windows paths today (rust/bootmgr/xtask).

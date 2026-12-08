@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["core", "efi", "dummy-loader", "xtask"]
+# efi and dummy-loader only build for x86_64-unknown-uefi (cargo xtask does that).
+default-members = ["core", "xtask"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.lints.rust]
+unused_lifetimes = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[profile.dev]
+panic = "abort"

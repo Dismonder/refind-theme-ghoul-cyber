@@ -1,0 +1,2 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - refind.extra_tools: must be a list with items from: shell, memtest

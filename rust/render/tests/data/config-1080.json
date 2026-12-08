@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "hud": {
+    "accent": "#00C8FF",
+    "title_text": "RENDER_TEST_v1",
+    "tagline_text": "[ RUST == PYTHON ]",
+    "kanji_text": "試験",
+    "hardware_lines": ["uefi", "cpu", "gpu"],
+    "custom_lines": ["Dismonder // workstation", "second custom line, quite long, to be cut with an ellipsis"],
+    "status_text": "root@ghoul:~# _"
+  },
+  "cards": {
+    "numbers": true,
+    "order": ["win_game", "cachyos", "win_dev", "windows", "linux", "arch"]
+  },
+  "refind": {
+    "timeout": 5,
+    "default_selection": "+",
+    "enable_mouse": true
+  },
+  "entries": [
+    {
+      "label": "Windows 11 Gaming",
+      "card": "win_game",
+      "loader": "\\EFI\\Microsoft\\Boot\\bootmgfw.efi",
+      "volume": "",
+      "options": "",
+      "disabled": false
+    }
+  ]
+}

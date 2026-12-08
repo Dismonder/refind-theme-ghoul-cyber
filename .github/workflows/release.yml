@@ -1,29 +1,171 @@
 name: Release
 
-# Push a tag like v2.0.0 (or run it by hand) to build every release asset and
+# Push a tag like v3.0.0 (or run it by hand) to build every release asset and
 # attach it to a DRAFT release. Review the draft on GitHub, then publish it.
+# A release that is already published is never touched: the workflow stops at the first job.
+#
+# Assets: the program archives of the Rust build (Windows zip, Linux tar.gz, Linux .deb), the source
+# archive with the installers, the ready-made theme zips, SHA256SUMS.txt.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, e.g. v2.0.0 (the tag is created on the chosen branch if missing)"
+        description: "Version, e.g. v3.0.0 (the tag is created on the chosen branch if missing)"
         required: true
 
+# read-only by default: the jobs that compile third-party crates get no write access
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.event.inputs.version || github.ref_name }}
   cancel-in-progress: false
 
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+  CARGO_TERM_COLOR: always
+
 jobs:
+  # Fails before any build when the release of this tag is already published.
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The release of this tag is not published yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if out=$(gh release view "$VERSION" --json isDraft -q .isDraft 2>&1); then
+            if [ "$out" != "true" ]; then
+              echo "::error::Release $VERSION is already published; this workflow only fills a draft. Delete the release on GitHub (or use a new version) and run it again."
+              exit 1
+            fi
+            echo "Draft $VERSION exists: its assets will be replaced."
+          elif echo "$out" | grep -qi "release not found"; then
+            echo "No release $VERSION yet: a draft will be created."
+          else
+            echo "::error::Could not read the release $VERSION: $out"
+            exit 1
+          fi
+
+  program-windows:
+    needs: guard
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Toolchain (with the UEFI target of the boot manager)
+        shell: bash
+        run: rustup toolchain install stable --profile minimal --target x86_64-unknown-uefi && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust
+            rust/bootmgr
+      # The image first: rust/app/build.rs embeds rust/bootmgr/target/ghoulx64.efi into the program when it
+      # exists (without it `--boot-manager native` stops with "no image").
+      - name: Boot manager image (cargo xtask build)
+        shell: bash
+        working-directory: rust/bootmgr
+        run: |
+          cargo xtask build
+          test -s target/ghoulx64.efi
+      - name: Build
+        shell: bash
+        working-directory: rust
+        run: cargo build --release -p build_and_deploy_theme
+      - name: The C runtime is linked statically (runs without the Visual C++ Redistributable)
+        shell: bash
+        run: python packaging/package.py check-crt --binary rust/target/release/build_and_deploy_theme.exe
+      - name: Archive
+        shell: bash
+        run: python packaging/package.py program --os windows --binary rust/target/release/build_and_deploy_theme.exe --version "$VERSION" --out out
+      - name: The archive works on its own (no Python on the PATH, no GHOUL_CYBER_HOME)
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem out/ghoul-cyber-program-*-windows-x86_64.zip
+          Expand-Archive $zip.FullName -DestinationPath unpacked
+          $dir = (Get-ChildItem unpacked | Select-Object -First 1).FullName
+          # the released exe: no C runtime DLL imported, boot manager image embedded
+          python packaging/package.py check-crt --binary "$dir\build_and_deploy_theme.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python packaging/package.py check-native --binary "$dir\build_and_deploy_theme.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          Remove-Item Env:GHOUL_CYBER_HOME -ErrorAction SilentlyContinue
+          Set-Location $env:RUNNER_TEMP
+          & "$dir\build_and_deploy_theme.exe" --list-themes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$dir\build_and_deploy_theme.exe" --check-config --no-config --resolution 1920x1080 --bluetooth off
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-windows
+          path: out/*
+
+  program-linux:
+    needs: guard
+    # the oldest hosted Ubuntu: the binary needs a glibc not newer than this one
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Toolchain (with the UEFI target of the boot manager)
+        run: rustup toolchain install stable --profile minimal --target x86_64-unknown-uefi && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust
+            rust/bootmgr
+      - name: Boot manager image (cargo xtask build)
+        working-directory: rust/bootmgr
+        run: |
+          cargo xtask build
+          test -s target/ghoulx64.efi
+      - name: Build
+        working-directory: rust
+        run: cargo build --release -p build_and_deploy_theme
+      - name: Libraries the binary needs
+        run: ldd rust/target/release/build_and_deploy_theme
+      - name: Archive and .deb
+        run: |
+          python packaging/package.py program --os linux --binary rust/target/release/build_and_deploy_theme --version "$VERSION" --out out
+          sh packaging/linux/build-deb.sh "$VERSION" out/ghoul-cyber-program-"$VERSION"-linux-x86_64.tar.gz out
+      - name: The archive works on its own (no Python, no GHOUL_CYBER_HOME)
+        run: |
+          mkdir unpacked && tar -xzf out/ghoul-cyber-program-*-linux-x86_64.tar.gz -C unpacked
+          dir=$(echo unpacked/*)
+          # the released program: boot manager image embedded
+          python packaging/package.py check-native --binary "$dir/build_and_deploy_theme"
+          cd "$RUNNER_TEMP"
+          env -u GHOUL_CYBER_HOME PATH=/usr/bin:/bin "$OLDPWD/$dir/build_and_deploy_theme" --list-themes
+          env -u GHOUL_CYBER_HOME PATH=/usr/bin:/bin "$OLDPWD/$dir/build_and_deploy_theme" --check-config --no-config --resolution 1920x1080 --bluetooth off
+      - name: The .deb installs and runs
+        run: |
+          sudo dpkg -i out/ghoul-cyber_*_amd64.deb
+          cd "$RUNNER_TEMP"
+          ghoul-cyber --list-themes
+          ghoul-cyber --check-config --no-config --resolution 1920x1080 --bluetooth off
+      - uses: actions/upload-artifact@v4
+        with:
+          name: program-linux
+          path: out/*
+
   release:
+    needs: [program-windows, program-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -43,18 +185,41 @@ jobs:
           FUZZ_ROUNDS: "10"
         run: python -m pytest -q tests -k "not Studio"
 
+      # The ready-made theme zips and the source archive: the Python tool, as before (it empties its
+      # output folder first, so it runs before the program archives are copied in).
       - name: Build release assets
         run: python tools/make_release.py --version "$VERSION" --out release --jobs 4
 
-      - name: Create or update the draft release
+      - uses: actions/download-artifact@v4
+        with:
+          path: programs
+          merge-multiple: true
+
+      - name: Add the program archives and write the checksums
+        run: |
+          cp programs/* "release/$VERSION/"
+          python packaging/package.py sums --dir "release/$VERSION"
+          cat "release/$VERSION/SHA256SUMS.txt"
+
+      # Only a DRAFT is ever filled: a published release keeps the assets users have verified.
+      - name: Create the draft release or fill the existing draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="docs/release-notes/${VERSION}.md"
-          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+          if out=$(gh release view "$VERSION" --json isDraft -q .isDraft 2>&1); then
+            if [ "$out" != "true" ]; then
+              echo "::error::Release $VERSION is already published; this workflow only fills a draft. Nothing was uploaded."
+              exit 1
+            fi
+          elif echo "$out" | grep -qi "release not found"; then
             if [ -f "$notes" ]; then notes_arg=(--notes-file "$notes"); else notes_arg=(--generate-notes); fi
             gh release create "$VERSION" --draft --target "$GITHUB_SHA" \
               --title "Ghoul Cyber $VERSION" "${notes_arg[@]}"
+          else
+            echo "::error::Could not read the release $VERSION: $out"
+            exit 1
           fi
+          # a draft: replacing its assets is safe
           gh release upload "$VERSION" release/"$VERSION"/* --clobber
           echo "Draft ready: $(gh release view "$VERSION" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"

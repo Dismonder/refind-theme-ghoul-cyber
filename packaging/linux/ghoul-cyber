@@ -1,0 +1,13 @@
+#!/bin/sh
+# /usr/bin/ghoul-cyber of the .deb and the AUR package.
+# The program folder (/usr/lib/ghoul-cyber) belongs to root, and the program writes the built theme
+# into "<program folder>/dist/ghoul-cyber" unless told otherwise: so this wrapper points
+# --output-dir at the user's cache folder, except when the caller gave an --output... option.
+program=/usr/lib/ghoul-cyber/build_and_deploy_theme
+for argument in "$@"; do
+    case $argument in
+        --o*) exec "$program" "$@" ;;
+    esac
+done
+cache=${XDG_CACHE_HOME:-${HOME:?HOME is not set}/.cache}/ghoul-cyber
+exec "$program" --output-dir "$cache/ghoul-cyber" "$@"

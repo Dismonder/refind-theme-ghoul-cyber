@@ -1,0 +1,1682 @@
+{
+  "about": "Hashes of reference/ (Python original, Pillow 12.1.1). PNG: SHA-256 of decoded RGBA8; text: SHA-256 of bytes (install-state.json without PNG-hash lines). Valid only with the recorded fonts. Regenerate: see rust/render/README.md.",
+  "fonts": [
+    {
+      "role": "primary",
+      "file": "CascadiaMono.ttf",
+      "sha256": "0e141cb99609f6f10ad05313fd1807d5cc9e28658dcbb35ab162e52ff67dc718"
+    },
+    {
+      "role": "cjk",
+      "file": "msgothic.ttc",
+      "sha256": "4bde3e6392b96910fb59094c6c1a4dbfae18fee78d0bf13dc30616837c4f95db"
+    },
+    {
+      "role": "consola",
+      "file": "consola.ttf",
+      "sha256": "cf00b507b3286870cc5064ebd0633c303f70b491a4af25eec2d32df413db0179"
+    },
+    {
+      "role": "lucon",
+      "file": "lucon.ttf",
+      "sha256": "2ca2cfde263fa420e8d39420f075ee9ac80bc0794272c53ac4571a88f8a075a6"
+    }
+  ],
+  "cases": {
+    "config-1080": {
+      "background.png": {
+        "width": 1920,
+        "height": 1080,
+        "pixels_sha256": "4cc3a923a9a80aa52a9fe6004fd0c5e380f13f94a46d3ce0c023df3ba4ff768f"
+      },
+      "icons/arrow_left.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "684f6c5fdbb1e83379fa6fab5b98104864b5c989d55eb7215896a34ba78bb0f7"
+      },
+      "icons/arrow_right.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "29aa5c8da5f3c949d2f5ec1811cce22e28f793ac0151d0437d03aedeca9f34ad"
+      },
+      "icons/func_about.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "e4701a037ba6470738fca6b5ccac830bc5a04b7b3207952aecc1f1b8fca4f756"
+      },
+      "icons/func_bootorder.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "3d5edc09829b24b1f1bf6fffef21ee139b046c2bdc04be7b2f9ef127424471d3"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b6796212194691e6065b306b1f44cec5290d9c37c842e24a6ee33fe7fadcc326"
+      },
+      "icons/func_exit.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "8069d6ea735be1fa06d8ca227b266ca3a0924df9979781e0f35e49f116c53d64"
+      },
+      "icons/func_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "d3308a00385892a76e937a5790d4250e33955fa2495816c6bf11a0a8a8dffe8d"
+      },
+      "icons/func_hidden.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4a833b341c71d83b96d6a9956366748ff8ba82713e50199438e40b490499a0b1"
+      },
+      "icons/func_install.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f0e3ec449391bb6d94f725651e870480c31f1731d619e4ac41f4a7a10d791062"
+      },
+      "icons/func_reset.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "d9c423c6bf5a1f5741e36296faba06ae711b333c37ae68f51e42b81e35a209d2"
+      },
+      "icons/func_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "5653f682d0cc1f38f5707cc13d66c371e164b2c7cc1c6e1fa4c35c19f535ae18"
+      },
+      "icons/mouse.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "594adb98532aa30e2a7e748a463f9ab3b851b3f91c916ddad6d68892697339b7"
+      },
+      "icons/os_arch.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "8c3122a97cd944de4a146b93e4ef9ecf8147c29ebddc826dbcaebd7ff4ae7732"
+      },
+      "icons/os_cachyos.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "16651365c1dfd95a1b749ced9098301bee511e58311c4db73aa61c40cf4dd799"
+      },
+      "icons/os_debian.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "99b399eccb915b4acaadfa0356ae5954d00a0c640970c5a21bd1a7f5cbe3d15d"
+      },
+      "icons/os_fedora.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "be61c3375a04f214d549d63710c0dd1068071ff48be9d07b4a1ed967a93766eb"
+      },
+      "icons/os_linux.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "bde45d556eec65bbc82ebd44f0032981ee7c84e50f46a21fc1f471366b74d474"
+      },
+      "icons/os_mac.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "f12c8aa627fb3edf42991e8c1a4369ebb58b7f115017272e9b61ba514aa498e8"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "e3088756a1cbbd4dcee7bd6ea5c9017ad82b29364bf24dc2c41c40a539bab0e6"
+      },
+      "icons/os_unknown.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "f2402024cf67c53dc6dfbcb81d85a7bbe99001f9737c86f519922a942a37fa64"
+      },
+      "icons/os_win.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "da62b68816de270202c5a8ad7282a440d24352cd550f2cac69a43fd7589cb10a"
+      },
+      "icons/os_win_dev.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "a0d2989f918ca013fee97a70b6d717de8bbcea35111e58844852df91f826baff"
+      },
+      "icons/os_win_game.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "a4c7846cee4e0c67094b676fabe5adaff0daf78b89e5f0a922d58b19ed24dad3"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b887d60b96d3487f8cac93be0fd261acf48ea1fe0b6521e4937fdf7177e87dde"
+      },
+      "icons/tool_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "d3308a00385892a76e937a5790d4250e33955fa2495816c6bf11a0a8a8dffe8d"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "8bc02d042f5ebbefd5fd22be0d634a8ab47962d040cc845b49ba467d32f92562"
+      },
+      "icons/tool_memtest.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4740efbe6ec6889c8453ae20ebb38f069e85f7b3c3a4b0c5ac759d0290bda073"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b2564362d5d2a890bcf2e5ac16b2410f9e5eb08ece653e8a8ad12c061ee40270"
+      },
+      "icons/tool_netboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "88ad02339cdce31659e172d7d393eaf464bba05897821a087be9de8041b6300a"
+      },
+      "icons/tool_part.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "9258e5b2e504dceb6a140d417cf31dbc2626f67412c2f03c4f85c503601eadea"
+      },
+      "icons/tool_reboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "d9c423c6bf5a1f5741e36296faba06ae711b333c37ae68f51e42b81e35a209d2"
+      },
+      "icons/tool_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b887d60b96d3487f8cac93be0fd261acf48ea1fe0b6521e4937fdf7177e87dde"
+      },
+      "icons/tool_shell.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "fa01216b8070fc564dab3bc17ecc6262e472e08e0076a8924302e60df4f45c82"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "5653f682d0cc1f38f5707cc13d66c371e164b2c7cc1c6e1fa4c35c19f535ae18"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b887d60b96d3487f8cac93be0fd261acf48ea1fe0b6521e4937fdf7177e87dde"
+      },
+      "icons/vol_efi.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "ad98b9e08e98cb958cfa6c111a2f991bf3b0fd308153154881a9b3291dadba70"
+      },
+      "icons/vol_external.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "6ca8ba47e232bb7e5cd8b27d25385f22e283b0c3cd7cef827ad853901a201724"
+      },
+      "icons/vol_internal.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "b10bb73fb19b931c0e815c6c0e8fefddcfe3e676e7d4f92fafd566860616986b"
+      },
+      "icons/vol_net.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "fdefbd9b8d5eda4d17a6b1968d98418c9971e94a526146e2b37819c1c562fa4d"
+      },
+      "icons/vol_optical.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "43c660795011ddc8fde49548a286f1f2609a7f74091015368c4bfad43b2ff09e"
+      },
+      "install-state.json": {
+        "sha256": "0880300b26d8e987b6d2f309bc1accd0fad08aeeeeaa1862b56dcfcae21f4ba2"
+      },
+      "selection_big.png": {
+        "width": 432,
+        "height": 432,
+        "pixels_sha256": "5b419996a7258a3ef85f8fe143d14a8f466a1b56b1b1b869cb2b567e492d539d"
+      },
+      "selection_small.png": {
+        "width": 135,
+        "height": 135,
+        "pixels_sha256": "9213d8ece14323089c380741ef73437d1b36a6f21033eb40a7025923f0b8da55"
+      },
+      "theme.conf": {
+        "sha256": "77b6b95b827fb613f62cca2f22201d66e511c4ad2b1cf32ea9ddd7ab67d3ba7d"
+      }
+    },
+    "ghoul-1080": {
+      "background.png": {
+        "width": 1920,
+        "height": 1080,
+        "pixels_sha256": "9c7215088ccc8f74060ad907a1e069cb302a78375cfc4deed4ddc4dcdc78d1f4"
+      },
+      "icons/arrow_left.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "ced62fe53e7c67ca20564661ec07c27b13d7c44fcec887a7f80555ce0c3fa82f"
+      },
+      "icons/arrow_right.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "3ed544709e710a32940502488ed02a868f59726282b69dbdaf3443c8d86ca8e6"
+      },
+      "icons/func_about.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "67d2a1fd334889d660018da328881be0a1b5d29262cc4489cf31a6433d56e541"
+      },
+      "icons/func_bootorder.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "5652ce26e7ec09a12e510ea65abe88c93f58065d5f0a43e93f4d17aa73c42b3d"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "91c732fe270583cc35b529e88da8f8ba895b9de147236e6d1b63f19b84e1ea27"
+      },
+      "icons/func_exit.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "d4480069572550fbbd5588c7b19ae1507d2b19ad03530a703e259452f03ee4a4"
+      },
+      "icons/func_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "8a311d97a9494cc7fea5653dd12d988c9fbdaea7044cc1ef8175c82d41b82a11"
+      },
+      "icons/func_hidden.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "51f14c4b88c4766df28e203c4fc0be41d95324cb54a0234dcaa3c573933a8f39"
+      },
+      "icons/func_install.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "6578cd23625a7f3ba4db8c8292aab72afca168b03c13f2f890f7bf9a6299eb81"
+      },
+      "icons/func_reset.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "3e4dd738dff6856e54bbe0cc8fab6404ba559e1cc0597357bf590cfb58df95c7"
+      },
+      "icons/func_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4faa94d8fff731d96e3e636c2c19bf4108a848b3892a975c436ffb9044d37729"
+      },
+      "icons/mouse.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "c2f197c77d869c719c5653cf6fa26000a7f426f582f5344251556ec0013e3876"
+      },
+      "icons/os_arch.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "a80cce3c01bc346f93048c529f8220b9b22d0de81c6114be6ec0458c884358a7"
+      },
+      "icons/os_cachyos.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "c3ebc6ab4093fe1b20bef539fc21b86772c6861f976f43d618ea56f6dd339047"
+      },
+      "icons/os_debian.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "f3380c326fcc9e64fe295292b834507ed1a2846b37e08df60b34f0566f924751"
+      },
+      "icons/os_fedora.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "5f5b1ceff8c1c2abdc0ff6d72904686f67ee58a708b367f06b731ed26f0af162"
+      },
+      "icons/os_linux.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "2d16b02d10dd596963c1fdc8412dadd0defe87aa0c4646faa6364ab2bb2d0abd"
+      },
+      "icons/os_mac.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "f19da94e439191245879bf0f1e26f18445ca12240fa9dd7df98c4c917f84628c"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "0183689f817425f3b040b945277cc8e6e3525f8960aeef35b1ce2d1a3a48a9f7"
+      },
+      "icons/os_unknown.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "cd4604ff967cf37bb584e82c7ffcedce7632d2add0321f68fe95ddf05499b951"
+      },
+      "icons/os_win.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "a273d93f320a4d6695d5055404efb16620b7cb7c740416ebe5246f9b669020d2"
+      },
+      "icons/os_win_dev.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "170536096086e3f706400b3c694d1115584bde006bab03737ba19d3972179609"
+      },
+      "icons/os_win_game.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "e801128ac4022640ac69ebed166c85d46e4b7ad2876e866e661988e6b5e69ab6"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "286703af3afec824c87e04a84e554e897d2f7bef960dad34f5d0013f7a75af73"
+      },
+      "icons/tool_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "8a311d97a9494cc7fea5653dd12d988c9fbdaea7044cc1ef8175c82d41b82a11"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "c7edf0e61545b90518638d62113d517ebf29375db34bf9bc510feccb8792fa38"
+      },
+      "icons/tool_memtest.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "0bdbc8dfade3d53d038418bc347440483cafd4726e43508a7021b9c2545cc24e"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "2ad75319f44159a521fe81ed375942a03349bcef50fe46bd43ba309c93d316db"
+      },
+      "icons/tool_netboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "52ae6be7ef594e73cf55fd7e193a00dbc22a179bae9e9fa88f5e9cc3e06a3d1c"
+      },
+      "icons/tool_part.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "beb89eb877a15dee0ebe061a2c87db775da1a2ea4ad7092a67620faebc63254e"
+      },
+      "icons/tool_reboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "3e4dd738dff6856e54bbe0cc8fab6404ba559e1cc0597357bf590cfb58df95c7"
+      },
+      "icons/tool_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "286703af3afec824c87e04a84e554e897d2f7bef960dad34f5d0013f7a75af73"
+      },
+      "icons/tool_shell.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f9bd851fe37e7339246cdc846e76733bf402d832790b3f5046fe6fd0ed7f37d3"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4faa94d8fff731d96e3e636c2c19bf4108a848b3892a975c436ffb9044d37729"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "286703af3afec824c87e04a84e554e897d2f7bef960dad34f5d0013f7a75af73"
+      },
+      "icons/vol_efi.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "000961a11b7d3b52f6e2969cf4f4bb1c2e46a402a49d3bacb460e47b903ced02"
+      },
+      "icons/vol_external.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "f0202f3adfddbfaac9f79b501d1f74dcd10f1a8ed079f20bc56adfe528d294bb"
+      },
+      "icons/vol_internal.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "2635cd74d9991b2f7a5880e2b3296cb83a6a2be015649ec610cc3d2abed4f91d"
+      },
+      "icons/vol_net.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "a087f2b002e65ae36a4b9e24132e7bbeaef1b7455d6ecba4224307498a1da758"
+      },
+      "icons/vol_optical.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "f90bb30b3194fc54ac1c034a33dc574b7cefa51e79906e839827bd28120ea045"
+      },
+      "install-state.json": {
+        "sha256": "7064b5853bd7834f28889697a3d91823d2c412d9abb0af5f429041d5c20e6411"
+      },
+      "selection_big.png": {
+        "width": 432,
+        "height": 432,
+        "pixels_sha256": "75d0379e5faabe97e741c0afcb41efec2f08b7d27a53d3e0dfe17e7a0bb10fa8"
+      },
+      "selection_small.png": {
+        "width": 135,
+        "height": 135,
+        "pixels_sha256": "4f29838a9f8708d6adb602b7511c9e408c7464dbf590d408684668860d1d390e"
+      },
+      "theme.conf": {
+        "sha256": "04ce559c8ec0b4c48fc411bb9de4a8467f0345e2e64a20d0af0bc7a52c9d4b51"
+      }
+    },
+    "ghoul-1440": {
+      "background.png": {
+        "width": 2560,
+        "height": 1440,
+        "pixels_sha256": "ed9c798b42ec888cc3e88aa9dc80812e5159d64893a281a523d0b5ace55700fb"
+      },
+      "icons/arrow_left.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "f186eb843fb8e7d644436f85aa872b0a4543d950a314c61da8ded6817e26f36c"
+      },
+      "icons/arrow_right.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "c49b045b78b5b4697dd8032ce90c93e8d08e5c5562917a223f861f248b51a90b"
+      },
+      "icons/func_about.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "8ea83933dd2b284c8ddcb9e5df4a0801d3007fa8a893168181da2bbb2596230c"
+      },
+      "icons/func_bootorder.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "e96ea6bc6a5e154165254ef65cbc6b9a935e7e2cbec6bda452ffd6d34611c3a0"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "e86af80c8157a7ffaf1b3da6499a763e9fffe5413616d10b5253cf05e71f0110"
+      },
+      "icons/func_exit.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "a2223e3cd31e36a1cd7cdfee0f2d7ea80ab4832b0f27b6c2e43a1605a76c5b97"
+      },
+      "icons/func_firmware.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "3eaea5a0b6267b039391622a0265ee90e71fef2766b9f49fe6e8771a2e4ecf8d"
+      },
+      "icons/func_hidden.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "602f7c2f5dc318980c64d7325e7d84f2b1203f91c6389065cd9dcb557fda7f2d"
+      },
+      "icons/func_install.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "1fe1d8854262132550ae337dc46682bdd09a09624aafc13aa498e733a773c716"
+      },
+      "icons/func_reset.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "46fd3dc10b07dee1fb6533ad676baf73d813014db703162e3648975c9d85d8f7"
+      },
+      "icons/func_shutdown.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "5c09d158ade3aa0d58e8784503042435a8f569edf5e1397cb89d676700cc8e97"
+      },
+      "icons/mouse.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "d17dcae839f061f3e3bea3c0151fe0221d0f96ee0c23a94da2d835b062cba284"
+      },
+      "icons/os_arch.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "eee90f9b63b08e8fe9a2e2ab4c19b8578f0318017a85e05cb713e4efb22833c0"
+      },
+      "icons/os_cachyos.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "670bf1881919d5804dd842e0c6c35c0dcded9ba73bb6a65ad7175dc9086d6010"
+      },
+      "icons/os_debian.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "6c81ef39e6fa2983793ecbe7d52d2046570833cc29c2254580a052ab3fabad42"
+      },
+      "icons/os_fedora.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "573314fade213545d311aa581a8a269678f48a414ca2402ae8058dff43bc1932"
+      },
+      "icons/os_linux.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "e4a2a56dd4c261b23af315aa4e5826da2871c55891abcebb74223a2c74df48d2"
+      },
+      "icons/os_mac.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "7c30b666bae46e6182c30f10cace53adb7ccbfb52ad77ca0338315a7380fd309"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "762606a0091fd0044ff75e263fb8f5cd8858aa32ab40559c1caf05dbfca1f4fc"
+      },
+      "icons/os_unknown.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "80b130df88d0ab2f6c5cac00c03fa5d380e5b6f2b087ac9faae5d82fa5680ac0"
+      },
+      "icons/os_win.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "7a637107578208e4eddd8030952669d57803dd7f50c4188c0853d440bd15fc4b"
+      },
+      "icons/os_win_dev.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "71d5072027e2028f5b45a2f16242101506178dadc4cc192b2d69eacb77a016be"
+      },
+      "icons/os_win_game.png": {
+        "width": 512,
+        "height": 512,
+        "pixels_sha256": "52d79537df90e3030d095af89979c8d17e450b930d30b9bf22ec289bb4f05b1e"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "71a07ec4e1909b62588f0e094642d18c141039ade6a380dff705c21df30b5fb5"
+      },
+      "icons/tool_firmware.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "3eaea5a0b6267b039391622a0265ee90e71fef2766b9f49fe6e8771a2e4ecf8d"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "e6865b5add9abba9ffe06aa2289ced78d327c56d528f7286efd9713b42cdd777"
+      },
+      "icons/tool_memtest.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "66a39fef021e31bc14f92700848d98c4522c7c46662528b7d3b9ca50b8c4fdbf"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "767dfb510ecaa93124dcc9064b508fb32c7d8393af123ced0909bf84d2c6c386"
+      },
+      "icons/tool_netboot.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "e81263b1b2f8485c427aae962b23e46b816b73bc903e4e0d564862eaacc6d570"
+      },
+      "icons/tool_part.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "209ee9d5270f7ee25306fde6ccdb2d6d62c9415780b482b7f16260e5fbc0202f"
+      },
+      "icons/tool_reboot.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "46fd3dc10b07dee1fb6533ad676baf73d813014db703162e3648975c9d85d8f7"
+      },
+      "icons/tool_rescue.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "71a07ec4e1909b62588f0e094642d18c141039ade6a380dff705c21df30b5fb5"
+      },
+      "icons/tool_shell.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "a458eeb63a48f25d19e1eedd5f70a5c2de682ab5ada792aabd9278e3a650e2e1"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "5c09d158ade3aa0d58e8784503042435a8f569edf5e1397cb89d676700cc8e97"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 160,
+        "height": 160,
+        "pixels_sha256": "71a07ec4e1909b62588f0e094642d18c141039ade6a380dff705c21df30b5fb5"
+      },
+      "icons/vol_efi.png": {
+        "width": 128,
+        "height": 128,
+        "pixels_sha256": "3db46b54ab834777d6a8505669e25b4dbe0f2c9b8b24bd94ac481c3f983fec6e"
+      },
+      "icons/vol_external.png": {
+        "width": 128,
+        "height": 128,
+        "pixels_sha256": "ca713d49c9dbcf5ab12e6d833fb4318c86c93d21f65dff9ca6d45268dbb0e478"
+      },
+      "icons/vol_internal.png": {
+        "width": 128,
+        "height": 128,
+        "pixels_sha256": "819005876c9911c45e7ad1b0fd5c0e7746f2c79aad901257e46444e91b5999ad"
+      },
+      "icons/vol_net.png": {
+        "width": 128,
+        "height": 128,
+        "pixels_sha256": "da51e18acec3eaedcd31c35f92df1ff5d651c55bd5ddc916e129278bdc6e9e42"
+      },
+      "icons/vol_optical.png": {
+        "width": 128,
+        "height": 128,
+        "pixels_sha256": "c841e97ffc6d7e533d86520882907c950945cb6a968405ec0d1edab1cc3271ff"
+      },
+      "install-state.json": {
+        "sha256": "334fe051028581fbd9c230d059f2ea9ececaa75652ac72a23a8b16c8c99d1b45"
+      },
+      "selection_big.png": {
+        "width": 576,
+        "height": 576,
+        "pixels_sha256": "b2f6c936f58526e32c90ed367b5c21d801fd2e5aabdd9e6ca25a8a52fd93c0e0"
+      },
+      "selection_small.png": {
+        "width": 180,
+        "height": 180,
+        "pixels_sha256": "6ec0d246c202dfc5aaf42940f36f430ffa6f9304263e47b4da9ceb1a9f56f597"
+      },
+      "theme.conf": {
+        "sha256": "4b678dc40c1ce295cb30302de2e19d604e3b1cd1126d68a20a76e6e94489922b"
+      }
+    },
+    "ghoul-2160": {
+      "background.png": {
+        "width": 3840,
+        "height": 2160,
+        "pixels_sha256": "bd0e9843e1d15b05c2553804e3085b9ac7408250e260746fe3fa3de57749b17e"
+      },
+      "icons/arrow_left.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "686710ae8c2553898c67ca29877af1bb9432b8636ef7cd198995393d899b23a5"
+      },
+      "icons/arrow_right.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "9527196c228fd008a8f1262b829c4b0f93bcc8c04893d497c357babb98c57171"
+      },
+      "icons/func_about.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "a872a5825805ba185ca9cdb9952512af83a50c02778005ec512ccdd49023f199"
+      },
+      "icons/func_bootorder.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "d98ff45b25d460b455eb42386bbdd769b4c3750be57ae2ae9e2c8ce238854ec2"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "77cc172cd1bb201666c9d0f85341c3c00caf633f1410ae03fab566fb7a9845c9"
+      },
+      "icons/func_exit.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "8d9301224055d9f89d9b1a4c8f684df58715878b208fb563a6a5db6aebab3640"
+      },
+      "icons/func_firmware.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "3d087079e5d38bc5645445a6cc7f68462f8f3be9fc8560e45a778983809600f5"
+      },
+      "icons/func_hidden.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "42cd2b81b7f34ce2e5358b186289dd2a3b7c4abe6dd4c70fed0630397478e212"
+      },
+      "icons/func_install.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "e8dd79fb238fb8e23a2bfa4a7beba3a7cc0bd7023627b565d80b065309b06ae1"
+      },
+      "icons/func_reset.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "587d89a11329fa82bcfcc3d04ca007a1afc6908f8c6efdf0c15eb20b7119d50c"
+      },
+      "icons/func_shutdown.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "6f3ae4a61fee067e8944ff18b0dd3ffa316bdbd3583f81952f143a172632d22b"
+      },
+      "icons/mouse.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "ce3909f987111bc623639ff101dd7bd8530ca8d460292fb6fc0ea8a790ce0f8c"
+      },
+      "icons/os_arch.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "bf2bbf94b713879bd9d7f661b3fe398c9ca5e7679ae570842fd0d3e340ec181c"
+      },
+      "icons/os_cachyos.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "75a748b0eeaa5928dcb50fbdf4220f4e582a88217085a64564c00990dc7a14da"
+      },
+      "icons/os_debian.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "8d0c3d1d28e6b10daa7844976af6710eb9c03bcc90a381045257ea193229de40"
+      },
+      "icons/os_fedora.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "d05603a7c737b977d02692af79bbd2a501b51a64534b90a276986fa87ac95208"
+      },
+      "icons/os_linux.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "aedab5ea5be7249e3ce3078108886a2ec458b594592a318f0fc36b4c011d4dd3"
+      },
+      "icons/os_mac.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "d13106f7d2153cd7468c20a40f2a3b4aaf6a6e53f679d2724d25d9a4dcfcc220"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "b45dbc9ea58b5b8a59128e2e3c0f66c557a36b74669e452673a282bf479b4def"
+      },
+      "icons/os_unknown.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "cf2e66b0020ad3b99530a6c9f02fad7847959658bdc22cddd011222393d0cc2c"
+      },
+      "icons/os_win.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "ec02928373c29542552ce806d48b9fd433404b8189df73ceb1677b476d54fd23"
+      },
+      "icons/os_win_dev.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "a6371b9e5e413e02ad8a8dc3ee115e336e96c0034f448dc6553edef1530326f7"
+      },
+      "icons/os_win_game.png": {
+        "width": 768,
+        "height": 768,
+        "pixels_sha256": "cacbf822c823af600f9849f2667fc9431000f5e80e19401d0887a471af922b2f"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "b9d5d738f9458a508a5ddbc789596e444b730f77f7eb5ab7e0367753e51c34d7"
+      },
+      "icons/tool_firmware.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "3d087079e5d38bc5645445a6cc7f68462f8f3be9fc8560e45a778983809600f5"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "168fc867a82444a8a34b153533b5ad59baef20607a24a644d6c9420c6f804c72"
+      },
+      "icons/tool_memtest.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "a2e88e0d901e9845acff1c8f4c4ff58ce19d18f9d3d9b8b4f499c81cd4e3af2d"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "9d02efac8a7dff96cfac9f63cad4bddb2c9f4dc9603d98123749a13fe0dd907c"
+      },
+      "icons/tool_netboot.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "e46e10788bff9e997d2d4badaec1025348f45ad60259c02b92a5304399cba2aa"
+      },
+      "icons/tool_part.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "505ecf62c934f3a8fe1cac8cb90630d1fd195b6c42c5b131b07f548e68c32f49"
+      },
+      "icons/tool_reboot.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "587d89a11329fa82bcfcc3d04ca007a1afc6908f8c6efdf0c15eb20b7119d50c"
+      },
+      "icons/tool_rescue.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "b9d5d738f9458a508a5ddbc789596e444b730f77f7eb5ab7e0367753e51c34d7"
+      },
+      "icons/tool_shell.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "3cad6c183d095f28d0bf60fbea618dfed5323b48c9e4730d8323ef653744a63c"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "6f3ae4a61fee067e8944ff18b0dd3ffa316bdbd3583f81952f143a172632d22b"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 240,
+        "height": 240,
+        "pixels_sha256": "b9d5d738f9458a508a5ddbc789596e444b730f77f7eb5ab7e0367753e51c34d7"
+      },
+      "icons/vol_efi.png": {
+        "width": 192,
+        "height": 192,
+        "pixels_sha256": "46f6c8336dc7668a446a9a5bb60b57f56acda8d362dc2fc79b9b455f7451a7c2"
+      },
+      "icons/vol_external.png": {
+        "width": 192,
+        "height": 192,
+        "pixels_sha256": "27e1a0e72ed0e9338639ce15327a5e3714128fcbc7a454f84ee6f10a8fa7ad0f"
+      },
+      "icons/vol_internal.png": {
+        "width": 192,
+        "height": 192,
+        "pixels_sha256": "4ab8faab23c227a7d9738e4cc82a58a9db6335c92fa96b6bafb29ec902cb019d"
+      },
+      "icons/vol_net.png": {
+        "width": 192,
+        "height": 192,
+        "pixels_sha256": "79b698759fd3215e5a04951bff17209b1c69168c56a3a45e98f3bfde52daa4ab"
+      },
+      "icons/vol_optical.png": {
+        "width": 192,
+        "height": 192,
+        "pixels_sha256": "a4f764aec877c158907c4bd5dba4506582446c226e2df6289c3cfc4c78c9810c"
+      },
+      "install-state.json": {
+        "sha256": "43002f4d12b2d20f560c700cf36f30c29370f5e9ae4534ce52d73ca131846c25"
+      },
+      "selection_big.png": {
+        "width": 864,
+        "height": 864,
+        "pixels_sha256": "35e91660f906ed11ec890b145feba10f02c2718e53acd3cffefb78af78e79a9b"
+      },
+      "selection_small.png": {
+        "width": 270,
+        "height": 270,
+        "pixels_sha256": "ef1b9bc203aebe45a1ebea7e546c5c862a7dc28c96eca58859f661626ae0598e"
+      },
+      "theme.conf": {
+        "sha256": "b9f3f72b88cdf1fea11e2ada4c4ff6046972c66396407fcf3e26327d636ab697"
+      }
+    },
+    "night-city-1080": {
+      "background.png": {
+        "width": 1920,
+        "height": 1080,
+        "pixels_sha256": "9e2e7d3f4d88d1953e0861801c73c933c47ea84bebdcf703701d68fd296e9da4"
+      },
+      "icons/arrow_left.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f167312045616505c73398c5698dc46da5d08a3d6cdded379e0c2b86b4a25288"
+      },
+      "icons/arrow_right.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "1b73d519178473853d88904bcba151c7e364971a7cd823b3c73b72ffd73d58c1"
+      },
+      "icons/func_about.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "66f8efd1cad6632b7ac792a8c6f5ebde2753afff28207185c0b367aac98f40ca"
+      },
+      "icons/func_bootorder.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "00d436cd27cfe0a09f31792862bf2dc76893bb9c81030e2026c54056a8ca4a57"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "28fd1683a3d54b9e7700b0014b913abd1acd7dc31b2ac0f0c426dbd5634182f5"
+      },
+      "icons/func_exit.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "1711dd2c2daf353a7895bf6506b9b16049367fb89007179331581a09584b7601"
+      },
+      "icons/func_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "685d948d622e61d0d204348d7639951c37dd5c29479e0b3b058e6188a1aa49a3"
+      },
+      "icons/func_hidden.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f28b2536627046254fd0768f57c26caec3c5cbe13c10cb57dd9bbb4f6cf9090e"
+      },
+      "icons/func_install.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "a75fa5c6b7f969aaffc8754e2391e9fbd3073f59d9e644e46a782d7c0cf38552"
+      },
+      "icons/func_reset.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "37b1f7f54fb04408bef89a9e2c5fd8ac982c5ff96fa9554ccf66b6bfbf7b575c"
+      },
+      "icons/func_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "72a2897a1f685d2c28caff66964ec590e1f20cba90a6f4fda3f2c8b6f148cb4b"
+      },
+      "icons/mouse.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "494af6acac18543692fb304461daaa987bbd8b79fd3238e7fc75c4026978b27a"
+      },
+      "icons/os_arch.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "b6051570a7b9260817d00951d8d237cbcfe0274748c5805cf0cda6d28047d2f3"
+      },
+      "icons/os_cachyos.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "39af2fe7398eb6b5c65194aa281be3c057eee25740e1abc8fa841d615cef0fdc"
+      },
+      "icons/os_debian.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "89053db4a27ccf7d91d6a6b15ab12ce11e7ee9c1901cc6da0d2a99f187e83859"
+      },
+      "icons/os_fedora.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "48ec57a8ca9d9eafbfa082101c8a8b5a882572b8642da208172e2545e4ca5103"
+      },
+      "icons/os_linux.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "421a4ef236987fe9d0fa29c692c556d468d8a06a1fef8565ab3c99c7bad743e0"
+      },
+      "icons/os_mac.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "ae77abe80ae93ddd6b6c5101f59fcfc1c0efb51c4b663fab38f288028d63c9d5"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "2e9c072b8558143842b2f48f911e67c148d12a21d6bab4efa4012a6e95852635"
+      },
+      "icons/os_unknown.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "fb9ecc9fbff355dd290c73dabdfab9dce4feed49ba7dcde5334ef99530fd4f20"
+      },
+      "icons/os_win.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "557a8c7d822e039dadcf108c469d224f8279bd35d74df9ddad10927504a8e245"
+      },
+      "icons/os_win_dev.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "f79f46a3c3d505b9c51b7c6fd51e0584135f1c0d0dfa2badc2f22dde8a91c654"
+      },
+      "icons/os_win_game.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "20e9cfd74e532e2b0f5b7c59d86122a8e5b57bbd36fbd3b43d17f5d269371d6e"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "e0382c9cf32f11367e044df399754ab5a996a736045a8f667770b1363db2ec90"
+      },
+      "icons/tool_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "685d948d622e61d0d204348d7639951c37dd5c29479e0b3b058e6188a1aa49a3"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "39f5a69af8f1b9c87a2935f536a2a581390649a44dad43ef9c622abdaabc9f2d"
+      },
+      "icons/tool_memtest.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "7793175f205a81996b4fd5013a5cd0c4c5e61b3c776bacbc489487d3228fc495"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "28c45d60970f08296d41fb0afb3ec8fc70e5dcf15890a3bdaedad442e7852362"
+      },
+      "icons/tool_netboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "cbe0ea1130083ab7b260b8b56d89f930333cbbe4bce45cbfc44704f6c00e138d"
+      },
+      "icons/tool_part.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "1c42bca247db97d729b8626e3bf66ee102f0ea3a4885c6344bd24f5bf4fd2ff1"
+      },
+      "icons/tool_reboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "37b1f7f54fb04408bef89a9e2c5fd8ac982c5ff96fa9554ccf66b6bfbf7b575c"
+      },
+      "icons/tool_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "e0382c9cf32f11367e044df399754ab5a996a736045a8f667770b1363db2ec90"
+      },
+      "icons/tool_shell.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "9c734c281ee143071f0ebf1945ab08e35b08adec01994475efd30441ef8659dc"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "72a2897a1f685d2c28caff66964ec590e1f20cba90a6f4fda3f2c8b6f148cb4b"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "e0382c9cf32f11367e044df399754ab5a996a736045a8f667770b1363db2ec90"
+      },
+      "icons/vol_efi.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "7cd23e354593ea4b4e7947c1303b308684b5540b5eaaaf712e61508c6fd331b5"
+      },
+      "icons/vol_external.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "33bc573039048701b88ad543cc5453d7e5d7e80b922eba463b70904df11dad5d"
+      },
+      "icons/vol_internal.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "da5edfb209787d60447e349c1df628f95d0ce255c2fb9fdf634b8067accc77a9"
+      },
+      "icons/vol_net.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "21dd493073d3036fed1fa36b8ec306ddce7895af89312a60fac71c15491c7c14"
+      },
+      "icons/vol_optical.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "10a92032cf2867625be7c55141ec0419c8529133d18149e8fcb0a667aa12fb65"
+      },
+      "install-state.json": {
+        "sha256": "d2b8c1b18e2c1b2384f37a6412d3e5d25c2a40a02d7fd75992786f192d9d2796"
+      },
+      "selection_big.png": {
+        "width": 432,
+        "height": 432,
+        "pixels_sha256": "c453cb21cf9f6dced3dc56305b0ab00f652b6fa2f86de2bf9d5e12786fcabc19"
+      },
+      "selection_small.png": {
+        "width": 135,
+        "height": 135,
+        "pixels_sha256": "65cbf2c674f7be272e69833acead31be2b4f18aa87da8f1b5f4b4159af5a3976"
+      },
+      "theme.conf": {
+        "sha256": "04ce559c8ec0b4c48fc411bb9de4a8467f0345e2e64a20d0af0bc7a52c9d4b51"
+      }
+    },
+    "sakura-storm-1080": {
+      "background.png": {
+        "width": 1920,
+        "height": 1080,
+        "pixels_sha256": "d5435303ed00e1a20ce6af155b2ee65927a2d537cfc50703ec1c79eac53e2d2d"
+      },
+      "icons/arrow_left.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f5bbdc4796257d49e1d07f37c0a486edd0d77d531f269d94c23ae84c77834036"
+      },
+      "icons/arrow_right.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "47afa754e270868f0d3f98ee391924f8710bb8e3f65f925b1e405266f68a24d8"
+      },
+      "icons/func_about.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "7c389a93d4d58313c1000508ae31170e0de8661eefdcb6d867e9402713da25a8"
+      },
+      "icons/func_bootorder.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "9c984a257c37aca00d630b03fb0c7ad7d39036bbf969807e8b2dbc96f471550e"
+      },
+      "icons/func_csr_rotate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f5730905b3678f4c3f5772161a5c6b2e38a033a04e8b67beacaedff17af63ec2"
+      },
+      "icons/func_exit.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f036a10add8f929d4bfd5e5f5dc2d24946fb91eea3ee2d5814f92c6a8483b19d"
+      },
+      "icons/func_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "401bf3bffd673cc8c192a93f446cd72f9ead64299587d16a30e58effc1c8d918"
+      },
+      "icons/func_hidden.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "15d31f5ad3dea1cc664e41fcf8c54287845b7ec11a6c739f8032dfeae3dce927"
+      },
+      "icons/func_install.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "f91ecd91d4409d1f58cc9b10f8152213f8914d2c8a15c57e0f09dfbac65b79aa"
+      },
+      "icons/func_reset.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "dad8df9d7faa7253eefed89e6edf782b466da8e9b7b60b5a7ec5c606a23335dd"
+      },
+      "icons/func_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b2f08d5bf11a30dd98ab6abfe458f25cb4f17b03b22c22938240904a5796732a"
+      },
+      "icons/mouse.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "044fd6cef6ba962a1cad309b125b9779f7c39761b7733013e3cba7ed39cfc5f4"
+      },
+      "icons/os_arch.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "4b691a97c86565c686204c94c74ebd62e3f9f7787513b64391a980a4809bead0"
+      },
+      "icons/os_cachyos.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "60f1a9ffaf8780a4310fa0f10a77d1c1841422a06cf1f51601d8447c67f51115"
+      },
+      "icons/os_debian.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "d2e82f4c9a2e3fecd904afc2de37677a677f6fd9c97f8b2b0511351b72608b30"
+      },
+      "icons/os_fedora.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "00ca4b5e3e9d87a2bdfd693d32f3fb64fd206f211c83b14596e46c3614df94a0"
+      },
+      "icons/os_linux.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "9bfa9c04054e2436dab361404f7ee882ebe04a207b72110508d1301d93e70fb2"
+      },
+      "icons/os_mac.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "10f816f6caab87cabdf64f0144e50b60f346686d346d103aebd152713c9ca1d3"
+      },
+      "icons/os_ubuntu.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "441ddfd6585c336234bd514ed0e6ca67fb9e37a673e3da48e06abd1ebad8a5b8"
+      },
+      "icons/os_unknown.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "511ef286d828080cefe87be71d9f4191d73a8c00bebc50d33a36802cf4e946aa"
+      },
+      "icons/os_win.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "a241eb0e16eaaafa516366f47c03085e15cac43d619e8aae30ff3cc9062a8920"
+      },
+      "icons/os_win_dev.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "6ed71de083ec63d2f2ba9d720124890f3cf32c6906497e8500fb489e4ab65ca6"
+      },
+      "icons/os_win_game.png": {
+        "width": 384,
+        "height": 384,
+        "pixels_sha256": "ee4e3aac2419011f5ac1504526a3c5fdc9e6eb9619b7e158d89bf11b4e2ed975"
+      },
+      "icons/tool_apple_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4b8d21223e03cfd7f814c8b498cb99757af62b08f29dd7e90dd6ade19f031b69"
+      },
+      "icons/tool_firmware.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "401bf3bffd673cc8c192a93f446cd72f9ead64299587d16a30e58effc1c8d918"
+      },
+      "icons/tool_fwupdate.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "1abd3175d407902ea3df0b98260819692973dbf2dd6778ec0da101dcadea1b9c"
+      },
+      "icons/tool_memtest.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "ce4f1ea3e3961797eb935452946d6a6c39684eff8ea7e09caced648dc747d9bd"
+      },
+      "icons/tool_mok_tool.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "2f9b24f2f64d46e0b6fc7e4d1efac7a8c45ceb25abb2e21f03247feb6b9ee5de"
+      },
+      "icons/tool_netboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "fdd416606c8368acde2932e2acf0c30f8e1578d27463b059829cd2724c5d59ba"
+      },
+      "icons/tool_part.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "2bbe95b4e3fb77f320a9119fd113a3a5b97df362f2bab7cc5a2bedf5015afb41"
+      },
+      "icons/tool_reboot.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "dad8df9d7faa7253eefed89e6edf782b466da8e9b7b60b5a7ec5c606a23335dd"
+      },
+      "icons/tool_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4b8d21223e03cfd7f814c8b498cb99757af62b08f29dd7e90dd6ade19f031b69"
+      },
+      "icons/tool_shell.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "e0ce1d1f0118f7d561d2ea4bd8a53530b62170c5adbe7fae445d238b513095c7"
+      },
+      "icons/tool_shutdown.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "b2f08d5bf11a30dd98ab6abfe458f25cb4f17b03b22c22938240904a5796732a"
+      },
+      "icons/tool_windows_rescue.png": {
+        "width": 120,
+        "height": 120,
+        "pixels_sha256": "4b8d21223e03cfd7f814c8b498cb99757af62b08f29dd7e90dd6ade19f031b69"
+      },
+      "icons/vol_efi.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "cea8c4663295250bcb58b4c4c848d9499737b53f051146b8d24c79bef30bcaaa"
+      },
+      "icons/vol_external.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "ab439ea72062d6f59283f2f9b4c689155328ae498f9fae6489fee66a0ed89936"
+      },
+      "icons/vol_internal.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "7c7fc9302a9a14d48ec2001eae942ba0bfcf928b36262166a20bad7ed95a4407"
+      },
+      "icons/vol_net.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "f382e26a8f545e06974e0d0525d749ef2d0e279aada0779d33de0fad39e2f08d"
+      },
+      "icons/vol_optical.png": {
+        "width": 96,
+        "height": 96,
+        "pixels_sha256": "0760496a5d1c6ff6c2690f1c3f9745f1d21f03d0bdc3047c0280ca3e29fc2160"
+      },
+      "install-state.json": {
+        "sha256": "cbddb545751f247582d48f9e0923f98437456c3b4a4b0adfcf6679acfdd6a81a"
+      },
+      "selection_big.png": {
+        "width": 432,
+        "height": 432,
+        "pixels_sha256": "ebe130bae02afd5abe0cc91646659d00a73c63d76a7782061b7c4bd251262314"
+      },
+      "selection_small.png": {
+        "width": 135,
+        "height": 135,
+        "pixels_sha256": "be73026a75bcd88bf9ab848f40e12a0a329a2696bef33bcaf4062188f1790fd5"
+      },
+      "theme.conf": {
+        "sha256": "04ce559c8ec0b4c48fc411bb9de4a8467f0345e2e64a20d0af0bc7a52c9d4b51"
+      }
+    }
+  },
+  "functions": {
+    "ai-about-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "7df5f8ea3934c4ab0cc8d8f9db83dae18d45cd3c8d3fa23d4916d7877954a75a"
+    },
+    "ai-bootorder-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "11a0c999601a417ee6cd3375402e868c2fc8591371da4bd5d95a0351765f73cf"
+    },
+    "ai-install-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "fddff100c459ce9f7c5bf2849364621b3f6a5773d1799386a2c4ad4ed4b6dee4"
+    },
+    "ai-os_debian-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "f3380c326fcc9e64fe295292b834507ed1a2846b37e08df60b34f0566f924751"
+    },
+    "ai-os_win-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "a273d93f320a4d6695d5055404efb16620b7cb7c740416ebe5246f9b669020d2"
+    },
+    "ai-reboot-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "8784b9f5b5d3332ae1c9758245c4e4964f700483c68f9b738590d555c4b18614"
+    },
+    "ai-shell-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "b1ecc7e6142a94e877bacf4c07c32c232a1bedd081fbb8d90d22c18440068668"
+    },
+    "bg-font-640": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "11a9a6d414fa2ddf2ca520b4442a75ac7c1ced0db5c94dbf5eb9130c559c1ec9"
+    },
+    "bg-ghoul-640": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "7bfa356f28b1e6bc1aeace2cdac889dbb096a9e5d1d760fc7b2814fe84c0da96"
+    },
+    "bg-night-640": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "8ef050ae086512a93ad91cfa603a451aa60a6cf07f9d9a2eb17f57cde72817ed"
+    },
+    "card-arch-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "7944528bc569230966a30953c00796303857adf9f88aed1c0f3360b7823efe06"
+    },
+    "card-arch-768": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "5be3bd161f339c4fd1004a526503638510ef1b9fa4a9bcd4bcfd162ffc7b9270"
+    },
+    "card-penguin-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "a1e8f335a5784e76253e8eb43794c10e6cc2e94002ddd991154daa6beb1e8e61"
+    },
+    "card-penguin-768": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "88b1c302ce050df58bfd0eb5f975f686ab90df0a8aed8f8953bf847077c16391"
+    },
+    "card-prompt-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "cd6e666443768c4ac12eded56be72d20c063ccb2793c7f9b9b6950e418b96bb4"
+    },
+    "card-prompt-768": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "cc02a50b29ede1d227eadea4361e2ce5c0158b0bc5ddc1aa7aeef9795b9b2065"
+    },
+    "card-win-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "94ca086178c277c716ff7881ecfaacad454e7485996d355310be11f3a515c9f6"
+    },
+    "card-win-768": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "cadfdb0739e386a3259ec3f89327324193909d2e44f3bc249dd34257956ef023"
+    },
+    "card-win-preferred-font-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "f86729ea669b3c0d409840cd7d38b2c09cfddcb17a4ce23cb7dc26fd9dff3f3b"
+    },
+    "frame-135": {
+      "width": 135,
+      "height": 135,
+      "pixels_sha256": "4f29838a9f8708d6adb602b7511c9e408c7464dbf590d408684668860d1d390e"
+    },
+    "frame-432": {
+      "width": 432,
+      "height": 432,
+      "pixels_sha256": "75d0379e5faabe97e741c0afcb41efec2f08b7d27a53d3e0dfe17e7a0bb10fa8"
+    },
+    "frame-864": {
+      "width": 864,
+      "height": 864,
+      "pixels_sha256": "35e91660f906ed11ec890b145feba10f02c2718e53acd3cffefb78af78e79a9b"
+    },
+    "icon-about-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "818e5cccdd36c4fc0d4552f39ccd62066eef65b85d1e1452792111063e3e68e7"
+    },
+    "icon-arrow_left-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "ced62fe53e7c67ca20564661ec07c27b13d7c44fcec887a7f80555ce0c3fa82f"
+    },
+    "icon-arrow_right-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "3ed544709e710a32940502488ed02a868f59726282b69dbdaf3443c8d86ca8e6"
+    },
+    "icon-arrow_right-240": {
+      "width": 240,
+      "height": 240,
+      "pixels_sha256": "9527196c228fd008a8f1262b829c4b0f93bcc8c04893d497c357babb98c57171"
+    },
+    "icon-bootorder-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "6a7cf41d34a2c73aab4929b4843e1da85edba136e1a0f7a1c31a080c6b93167e"
+    },
+    "icon-csr_rotate-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "84a15719a19af956889cf8d5cded6682c48fccd8c74a9e3215d86127149b5603"
+    },
+    "icon-exit-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "ac3adb54038ee596d13e8b8ba62a1af8ca7cd59c4e1bcd9b000d4f5e8a084c16"
+    },
+    "icon-fwupdate-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "380fd9738b9a7a0028e3ecc92d35415a550334d2f3a714d13a290061f9139792"
+    },
+    "icon-hidden-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "7bd7896cf9f0a73f52b0e77a02e7821ecfd1b44681cb65571d96b6e2d979e713"
+    },
+    "icon-memtest-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "1c686a5daaea1424879ba0b05e0f7651dea9cb32219b25a7ccba445017808a0b"
+    },
+    "icon-mok-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "c9bbbcffd661ac85cf37a0e1312d4e6e0c6c3c41a9511adc8b4fdea6e8d4fda1"
+    },
+    "icon-mouse-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "c2f197c77d869c719c5653cf6fa26000a7f426f582f5344251556ec0013e3876"
+    },
+    "icon-netboot-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "a06d637360039167871dfe02e262b1d91648864d4ef2b015cedf494ec01f9a7d"
+    },
+    "icon-os_ubuntu-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "63231ee26652e2fa846b38fd7f985982af4c50541f931da511faa906e086f4d0"
+    },
+    "icon-os_unknown-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "d5b5ed72d3ecaf3504fd172d54264862c03915be2103597278537e35fd51fcd9"
+    },
+    "icon-part-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "23273c70e44ef0754d96d742554748ab4d7c026775deba2adf58411b076e39fd"
+    },
+    "icon-rescue-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "fe1b4c0d9bd0c82d3d9c2edcd8036b2a55171a311add8e9ceafe0be310883348"
+    },
+    "icon-shell-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "d7f9d0f2c3985b7a56be17e8c2a3c3aa5b4fc6e00a9155c29fa90902df8f345c"
+    },
+    "icon-shell-240": {
+      "width": 240,
+      "height": 240,
+      "pixels_sha256": "eb9615f72b29477a54f49b69f1e429365ed9bd693f9de961ee9c19df1f32fb37"
+    },
+    "icon-vol_efi-96": {
+      "width": 96,
+      "height": 96,
+      "pixels_sha256": "000961a11b7d3b52f6e2969cf4f4bb1c2e46a402a49d3bacb460e47b903ced02"
+    },
+    "icon-vol_external-192": {
+      "width": 192,
+      "height": 192,
+      "pixels_sha256": "27e1a0e72ed0e9338639ce15327a5e3714128fcbc7a454f84ee6f10a8fa7ad0f"
+    },
+    "icon-vol_external-96": {
+      "width": 96,
+      "height": 96,
+      "pixels_sha256": "f0202f3adfddbfaac9f79b501d1f74dcd10f1a8ed079f20bc56adfe528d294bb"
+    },
+    "icon-vol_internal-96": {
+      "width": 96,
+      "height": 96,
+      "pixels_sha256": "2635cd74d9991b2f7a5880e2b3296cb83a6a2be015649ec610cc3d2abed4f91d"
+    },
+    "icon-vol_net-96": {
+      "width": 96,
+      "height": 96,
+      "pixels_sha256": "a087f2b002e65ae36a4b9e24132e7bbeaef1b7455d6ecba4224307498a1da758"
+    },
+    "icon-vol_optical-96": {
+      "width": 96,
+      "height": 96,
+      "pixels_sha256": "f90bb30b3194fc54ac1c034a33dc574b7cefa51e79906e839827bd28120ea045"
+    },
+    "number-linux-768-3": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "75a748b0eeaa5928dcb50fbdf4220f4e582a88217085a64564c00990dc7a14da"
+    },
+    "number-linux-768-none": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "ac07980ceb31ec58b44ef4cbf78732b69e5137f0f0239c0a3157323e05fb942a"
+    },
+    "number-windev-384-3": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "989554695faa076d7dba9222c8b2674d9b4176a4a35dade6fce92966a1724172"
+    },
+    "number-windev-384-none": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "db102a050cc5a65b863d5599688e8698bfbac97d7d912cb9f5d6428f507cdbfb"
+    },
+    "open-selection_box": {
+      "width": 1254,
+      "height": 1254,
+      "pixels_sha256": "2ab57f1f5a82adce3275b02432ee55eb0b753d54351003a2d241737f771e2a0e"
+    },
+    "reboot-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "138a2ff1f0749f0ac8d27567bd73ecef21a60af2b2a3481bf7c30cd4814f67f7"
+    },
+    "reboot-240": {
+      "width": 240,
+      "height": 240,
+      "pixels_sha256": "824643ef7389ff9ed875d6f0b52ff6127193429bd47465e71ab74182d1368655"
+    },
+    "recolor-windev-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "87a5b33c3e6fa65d54e0874a1652ff0030f5e3187859b11313be8ab277322cd5"
+    },
+    "resize-card_linux-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "74ef0a3375d58d38891896646f3ca2d739d3e165f67ece3f037d9e89fa10c527"
+    },
+    "resize-linux-768": {
+      "width": 768,
+      "height": 768,
+      "pixels_sha256": "b0ade56dfef37146343792777cc28afae1f99f5c119ad7f0b350f239a5122b5d"
+    },
+    "resize-windev-384": {
+      "width": 384,
+      "height": 384,
+      "pixels_sha256": "16d0d57865335f5eaee914e3142b5c5cb22721146cb2879c09a3edbfc62f3391"
+    },
+    "skin-dark": {
+      "width": 1920,
+      "height": 1080,
+      "pixels_sha256": "8177e084a6e8c9ed249ad0475e1fb64bde54dec659f3ff450355d0c00841b932"
+    },
+    "skin-fit": {
+      "width": 1920,
+      "height": 1080,
+      "pixels_sha256": "06ac4b0ebe722c7a1ad30ecf7be9e13f413c66a32f67c5131cd1a2a03c2cd306"
+    },
+    "skin-pinned": {
+      "width": 1920,
+      "height": 1080,
+      "pixels_sha256": "03ceb1ff766e00250fc7aae7ecbfba718d5f1f52f0dffb544d4f2bcb18e35722"
+    },
+    "toolcard-bios-120": {
+      "width": 120,
+      "height": 120,
+      "pixels_sha256": "8a311d97a9494cc7fea5653dd12d988c9fbdaea7044cc1ef8175c82d41b82a11"
+    },
+    "toolcard-power-240": {
+      "width": 240,
+      "height": 240,
+      "pixels_sha256": "6f3ae4a61fee067e8944ff18b0dd3ffa316bdbd3583f81952f143a172632d22b"
+    }
+  }
+}

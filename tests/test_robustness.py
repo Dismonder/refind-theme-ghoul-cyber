@@ -340,7 +340,7 @@ class RobustnessTests(unittest.TestCase):
                 config.write_text(json.dumps(rand_config(s, rng)), encoding="utf-8")
                 argv = ["--build-only", "--theme", theme, "--source-dir", str(source),
                         "--output-dir", str(out), "--cpu", "CPU", "--ram", "RAM", "--gpu", "GPU",
-                        "--nvme", "1 TB", "--config", str(config),
+                        "--nvme", "1 TB", "--config", str(config), "--bluetooth", "off",
                         "--resolution", rng.choice(resolutions)]
                 old_skins = s.SKINS_DIR
                 s.SKINS_DIR = skins

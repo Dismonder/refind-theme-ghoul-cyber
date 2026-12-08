@@ -1,3 +1,35 @@
 # Kept in the repository, left out of release archives (git archive)
 ai_icons/legacy export-ignore
 themes/*/card_linux_gnu.png export-ignore
+
+# Launchers: cmd needs CRLF, sh needs LF
+*.cmd text eol=crlf
+*.sh text eol=lf
+
+# Not in the GitHub source zip or `git archive` (the program archives are made from the same rule, see
+# packaging/package.py): recordings of the original programs, replay cases, ledgers and hand-over notes of
+# the Rust port, and the reference data of its tests. They stay in the repository; the Rust tests need a clone.
+rust/app-cases export-ignore
+rust/build-cases export-ignore
+rust/builder-rs/cases.jsonl export-ignore
+rust/builder-rs/inputs.jsonl export-ignore
+rust/builder-rs/recorded-from.json export-ignore
+rust/builder-rs/rust-anything.json export-ignore
+rust/builder-rs/python export-ignore
+rust/app-inputs.jsonl export-ignore
+rust/app-inputs-build.jsonl export-ignore
+rust/audit.jsonl export-ignore
+rust/obligations-* export-ignore
+rust/HANDOFF.md export-ignore
+rust/MAP.md export-ignore
+rust/pilkit/tests/golden export-ignore
+rust/render/tests/data export-ignore
+
+# local assistant configuration
+.claude export-ignore
+CLAUDE.md export-ignore
+rust/.rust-anything export-ignore
+
+# Embedded into make_release with include_str!, which keeps the bytes of the checkout:
+# a CRLF checkout (Windows default) would put CRLF into its usage and help texts
+rust/release/src/*.txt text eol=lf

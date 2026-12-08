@@ -1,0 +1,2 @@
+ghoul-cyber: invalid configuration cfg.json:
+  - entries: must be a list of up to 16 entries
