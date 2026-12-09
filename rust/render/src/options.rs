@@ -69,7 +69,7 @@ pub fn accent_of(options: &Value, skin: Option<&Skin>) -> Result<[u8; 3]> {
     }
 }
 
-fn builder(e: String) -> ThemeError {
+pub(crate) fn builder(e: String) -> ThemeError {
     // builder-core errors read "build_and_deploy_theme.ThemeError: text"
     ThemeError::Message(e.split_once(": ").map_or(e.clone(), |(_, text)| text.to_string()))
 }

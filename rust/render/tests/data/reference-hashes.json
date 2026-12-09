@@ -1623,6 +1623,46 @@
       "height": 1254,
       "pixels_sha256": "2ab57f1f5a82adce3275b02432ee55eb0b753d54351003a2d241737f771e2a0e"
     },
+    "preview-accent-manual": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "5d46f37f78245ed0a0c343264e368fb661ef28fd7ea042b1f93be1b4e8a4e811"
+    },
+    "preview-edgerunner": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "55090d4ab80f10abe50838351ac05cbe24b5f31410f7c55fcbce26e9fb182c82"
+    },
+    "preview-ghoul-4k": {
+      "width": 3840,
+      "height": 2160,
+      "pixels_sha256": "71f9ed6f8ab94152e70e5a198c68bd3c203d8e0da128da5d1baf860d45591ff7"
+    },
+    "preview-ghoul-default": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "890da6297e19c3c9e73c7ca202c1ae131b686f88539f3c491d2b310659b722cd"
+    },
+    "preview-hideui-banner": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "0a9152e456fff0bf9c6277fa5c4006a7ebd0af9a1839f93356f9505e1301c429"
+    },
+    "preview-max-tags-arrows": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "d688a6e2f9b550e1687845d7a217f923e2148d1c8d6ecba332669db8baf83ee2"
+    },
+    "preview-night-accent": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "0163f659397f1e4fa65fd707d507eeecc524eae3ba6d11eca9276d685682d1c9"
+    },
+    "preview-night-city": {
+      "width": 1280,
+      "height": 720,
+      "pixels_sha256": "1ed0f82925b9a9dceadcce5dfd65e25543a525eb53bae871f07e9958a40786e8"
+    },
     "reboot-120": {
       "width": 120,
       "height": 120,

@@ -57,3 +57,7 @@ rust/pilkit/reference/*
 replay-report.md
 /rust/builder-rs/python/builder_rs/_native*
 /rust/app-cases/files/themes/
+
+# the program the Rust build or `app replay` leaves in the source folder
+/build_and_deploy_theme
+/build_and_deploy_theme.exe

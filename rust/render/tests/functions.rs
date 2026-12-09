@@ -284,6 +284,30 @@ fn cases() -> Vec<Case> {
             card.unwrap()
         }),
     );
+    // render_preview (Theme Studio); the detected systems are fixed, as in tools/make_reference.py
+    let table: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(manifest_dir().join("tests/data/preview-cases.json")).unwrap())
+            .unwrap();
+    for (id, spec) in table.as_object().unwrap().clone() {
+        add(
+            &id,
+            false,
+            Box::new(move || {
+                let checked = builder_core::port::validate_options(Some(spec["raw"].clone())).unwrap();
+                let items = checked["$tuple"].as_array().unwrap();
+                assert_eq!(items[1], serde_json::json!([]), "config errors: {}", items[1]);
+                render::render_preview(
+                    spec["theme"].as_str().unwrap(),
+                    &items[0],
+                    None,
+                    spec["width"].as_i64().unwrap(),
+                    &repo(),
+                    Some(&["win_dev".to_string()]),
+                )
+                .unwrap()
+            }),
+        );
+    }
     list
 }
 
