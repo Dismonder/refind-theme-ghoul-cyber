@@ -239,6 +239,19 @@ def function_cases(module):
             m.PREFERRED_FONT = None
 
     add("card-win-preferred-font-384", preferred_card)
+
+    # render_preview (Theme Studio); the detected systems are fixed so the card numbers do not depend on the PC
+    def preview(spec):
+        options, errors, _ = m.validate_options(spec["raw"])
+        assert not errors, errors
+        m._PREVIEW_CACHE["systems"] = ("win_dev",)
+        return m.render_preview(spec["theme"], options, width=spec["width"])
+
+    preview_cases = json.loads(
+        (HERE / "tests" / "data" / "preview-cases.json").read_text(encoding="utf-8")
+    )
+    for case_id, spec in preview_cases.items():
+        add(case_id, lambda s=spec: preview(s))
     return cases
 
 

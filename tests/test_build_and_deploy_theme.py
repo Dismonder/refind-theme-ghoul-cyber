@@ -113,6 +113,50 @@ class AssetPipelineTests(unittest.TestCase):
         cropped = subject.crop_square(image)
         self.assertEqual(cropped.size, (60, 60))
 
+    def test_meaningful_bbox_matches_per_pixel_reference_on_all_assets(self):
+        subject = load_subject()
+
+        def reference(image):  # the original per-pixel implementation
+            alpha = image.getchannel("A")
+            width, height = image.size
+            px = alpha.load()
+            rows = [sum(px[x, y] > 8 for x in range(width)) for y in range(height)]
+            cols = [sum(px[x, y] > 8 for y in range(height)) for x in range(width)]
+            rows_on = [i for i, c in enumerate(rows) if c >= max(2, width // 200)]
+            cols_on = [i for i, c in enumerate(cols) if c >= max(2, height // 200)]
+            if not rows_on or not cols_on:
+                return None
+            return (cols_on[0], rows_on[0], cols_on[-1] + 1, rows_on[-1] + 1)
+
+        def current(image):
+            try:
+                return subject.meaningful_bbox(image)
+            except subject.ThemeError:
+                return None
+
+        suffixes = {".png", ".jpg", ".jpeg"}
+        paths = [
+            *ROOT.glob("*.png"),
+            *ROOT.glob("*.jpg"),
+            *(ROOT / "themes").rglob("*"),
+            *(ROOT / "ai_icons").rglob("*"),
+        ]
+        paths = sorted(p for p in paths if p.suffix.lower() in suffixes)
+        self.assertGreater(len(paths), 100)
+        for path in paths:
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                with Image.open(path) as source:
+                    image = source.convert("RGBA")
+                self.assertEqual(current(image), reference(image))
+        # a sparse alpha ramp exercises the > 8 threshold edge
+        ramp = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+        ramp.putpixel((10, 10), (0, 0, 0, 8))
+        ramp.putpixel((11, 10), (0, 0, 0, 9))
+        ramp.putpixel((12, 10), (0, 0, 0, 9))
+        ramp.putpixel((11, 11), (0, 0, 0, 9))
+        ramp.putpixel((12, 11), (0, 0, 0, 9))
+        self.assertEqual(current(ramp), reference(ramp))
+
     def test_opaque_white_jpeg_border_becomes_transparent(self):
         subject = load_subject()
         with tempfile.TemporaryDirectory() as raw:

@@ -72,6 +72,17 @@ pub fn run(m: &Machine, p: &Parsed, given: &[String]) -> i32 {
     if p.windows_install.is_some() || p.windows_remove {
         return child(m, p);
     }
+    if let Some(png) = &p.preview
+        && !(p.remove_native || p.remove_refind || p.list_themes)
+    {
+        return match preview(m, p, given, png) {
+            Ok(()) => 0,
+            Err(message) => {
+                m.ctx.sys.eprintln(&format!("ghoul-cyber: {message}"));
+                1
+            }
+        };
+    }
     match body(m, p, given) {
         Ok(()) => 0,
         Err(message) => {
@@ -331,6 +342,45 @@ fn body(m: &Machine, p: &Parsed, given: &[String]) -> R<()> {
     }
     sys.println(&format!("ghoul-cyber ready: {}", output_dir.display()));
     Ok(())
+}
+
+/// `--_preview PNG` (hidden, for Theme Studio): the preview of the theme with the settings of the
+/// configuration, written to `png`. Placeholder hardware, no screen or machine probing, no output.
+/// ADR-037.
+fn preview(m: &Machine, p: &Parsed, given: &[String], png: &str) -> R<()> {
+    let width = match &p.preview_width {
+        None => 1280,
+        Some(text) => text
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|w| (160..=7680).contains(w))
+            .ok_or_else(|| {
+                format!(
+                    "--_preview-width: expected a whole number from 160 to 7680, got {}",
+                    pyrepr::repr(text)
+                )
+            })?,
+    };
+    let mut options = port(builder_core::port::default_options())?;
+    let mut theme = p.theme.clone();
+    if let Some(path) = config_path(m, p) {
+        options = load_options(m.ctx.sys, &path)?;
+        // validated by `load_options`; the command line wins, as for the builds
+        if let Some(value) = read_json_file(&path)?.get("theme")
+            && truthy(value)
+            && !given.iter().any(|word| word.starts_with("--theme"))
+        {
+            theme = py_str(value);
+        }
+    }
+    let source_dir = p.source_dir.as_deref().map_or_else(
+        || m.script_dir.clone(),
+        |d| expand_and_resolve(&PyPath::new(d).fs),
+    );
+    let image = render::render_preview(&theme, &options, None, width, &source_dir, None)
+        .map_err(theme_message)?;
+    render::build::save_png(&image, &PyPath::new(png).fs).map_err(theme_message)
 }
 
 /// Both names lead to one folder: the same real folder when they exist, else the same resolved name

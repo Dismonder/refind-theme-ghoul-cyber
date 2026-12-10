@@ -1,0 +1,35 @@
+{
+  "preview-ghoul-default": {"theme": "ghoul-cyber", "width": 1280, "raw": {}},
+  "preview-night-city": {"theme": "night-city", "width": 1280, "raw": {}},
+  "preview-edgerunner": {"theme": "edgerunner", "width": 1280, "raw": {}},
+  "preview-hideui-banner": {
+    "theme": "ghoul-cyber",
+    "width": 1280,
+    "raw": {"refind": {"hideui": ["banner", "hints"]}}
+  },
+  "preview-max-tags-arrows": {
+    "theme": "ghoul-cyber",
+    "width": 1280,
+    "raw": {
+      "layout": {"resolution": "1920x1080", "scroll_arrows": true},
+      "refind": {"max_tags": 5, "max_tools": 6},
+      "entries": [
+        {"label": "Linux", "card": "linux", "loader": "\\EFI\\linux\\grubx64.efi"},
+        {"label": "Arch", "card": "arch", "loader": "\\EFI\\arch\\grubx64.efi", "disabled": true},
+        {"label": "Windows", "card": "windows", "loader": "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"},
+        {"label": "Debian", "card": "debian", "loader": "\\EFI\\debian\\grubx64.efi"}
+      ]
+    }
+  },
+  "preview-accent-manual": {
+    "theme": "ghoul-cyber",
+    "width": 1280,
+    "raw": {"hud": {"accent": "#00C8FF"}}
+  },
+  "preview-night-accent": {
+    "theme": "night-city",
+    "width": 1280,
+    "raw": {"hud": {"accent": "#00C8FF"}}
+  },
+  "preview-ghoul-4k": {"theme": "ghoul-cyber", "width": 3840, "raw": {}}
+}

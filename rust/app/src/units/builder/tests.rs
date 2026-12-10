@@ -1342,3 +1342,78 @@ fn the_same_folder_is_found_through_dots_and_letter_case() {
     ]);
     assert_eq!(rig.run(&args), 0, "{}", rig.stderr());
 }
+
+/// The engine repository (assets, skins, `ai_icons`) the hidden `--_preview` renders from.
+fn engine_repo() -> &'static str {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let repo = std::fs::canonicalize(repo).unwrap();
+    Box::leak(
+        repo.to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_string()
+            .into_boxed_str(),
+    )
+}
+
+#[test]
+fn hidden_preview_writes_a_1280_wide_png_and_prints_nothing() {
+    let rig = Rig::new("Linux");
+    let png = rig.path("made/preview.png");
+    let code = rig.run(&[
+        "--no-config",
+        "--source-dir",
+        engine_repo(),
+        "--_preview",
+        png.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "{}", rig.stderr());
+    assert_eq!((rig.stdout(), rig.stderr()), (String::new(), String::new()));
+    // no build, no machine probing
+    assert!(rig.builds.borrow().is_empty() && rig.sys.subprocesses.borrow().is_empty());
+    let bytes = std::fs::read(&png).unwrap();
+    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    let be = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap());
+    assert_eq!((be(16), be(20)), (1280, 720));
+
+    let wide = rig.path("wide.png");
+    let code = rig.run(&[
+        "--no-config",
+        "--source-dir",
+        engine_repo(),
+        "--theme",
+        "night-city",
+        "--_preview-width",
+        "640",
+        "--_preview",
+        wide.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "{}", rig.stderr());
+    let bytes = std::fs::read(&wide).unwrap();
+    let be = |at: usize| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap());
+    assert_eq!((be(16), be(20)), (640, 360));
+}
+
+#[test]
+fn hidden_preview_errors_exit_one() {
+    let rig = Rig::new("Linux");
+    let png = rig.path("never.png");
+    let png = png.to_str().unwrap();
+    let source = ["--no-config", "--source-dir", engine_repo()];
+    let mut args = source.to_vec();
+    args.extend(["--theme", "no-such-skin", "--_preview", png]);
+    assert_eq!(rig.run(&args), 1);
+    assert!(
+        rig.stderr()
+            .starts_with("ghoul-cyber: unknown theme 'no-such-skin'"),
+        "{}",
+        rig.stderr()
+    );
+    let mut args = source.to_vec();
+    args.extend(["--_preview-width", "wide", "--_preview", png]);
+    assert_eq!(rig.run(&args), 1);
+    assert!(
+        rig.stderr()
+            .contains("--_preview-width: expected a whole number")
+    );
+    assert!(!Path::new(png).exists());
+}

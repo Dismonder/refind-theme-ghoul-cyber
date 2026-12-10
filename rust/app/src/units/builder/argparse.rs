@@ -77,6 +77,8 @@ const ACTIONS: &[Action] = &[
     act(&["--_windows-install"], "windows_install", Kind::Text),
     act(&["--_windows-remove"], "windows_remove", Kind::Flag),
     act(&["--_log"], "log", Kind::Text),
+    act(&["--_preview"], "preview", Kind::Text),
+    act(&["--_preview-width"], "preview_width", Kind::Text),
 ];
 
 /// The `Namespace` of the original's `parse_args`.
@@ -114,6 +116,9 @@ pub struct Parsed {
     pub windows_install: Option<String>,
     pub windows_remove: bool,
     pub log: Option<String>,
+    /// Hidden, for Theme Studio: write the preview PNG of the theme here and exit.
+    pub preview: Option<String>,
+    pub preview_width: Option<String>,
 }
 
 pub enum Parse {
@@ -371,6 +376,8 @@ impl Run<'_> {
                     "apply_plan" => self.parsed.apply_plan = text,
                     "windows_install" => self.parsed.windows_install = text,
                     "log" => self.parsed.log = text,
+                    "preview" => self.parsed.preview = text,
+                    "preview_width" => self.parsed.preview_width = text,
                     _ => {}
                 }
             }

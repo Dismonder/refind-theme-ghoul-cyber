@@ -15,6 +15,7 @@ pub mod fonts;
 pub mod icons;
 pub mod numbers;
 pub mod options;
+pub mod preview;
 pub mod pyjson;
 pub mod pyrandom;
 pub mod types;
@@ -22,4 +23,5 @@ pub mod util;
 
 pub use build::{build_theme, build_theme_with_progress, list_skins, load_skin, validate_theme};
 pub use error::ThemeError;
+pub use preview::render_preview;
 pub use types::{HardwareInfo, Resolution, Skin, ThemeBuild};

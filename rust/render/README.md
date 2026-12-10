@@ -56,4 +56,4 @@ Differences from the original (all deliberate):
   (builder-rs cannot see the module globals `configure_geometry` sets).
 - `ellipsize` is local (builder-rs's takes a Pillow `ImageDraw` object); `parse_hex_color` is local too.
 - Image-open errors carry the pilkit decoder's text after `cannot open image <path>:`, not Pillow's.
-- Not ported: `render_preview` / `_cached_asset` (Theme Studio only; neither `build_theme` nor the CLI uses them).
+- `render_preview` (`src/preview.rs`, Theme Studio's quick approximation of the rEFInd screen) is ported; `_cached_asset` and the module-level `_PREVIEW_CACHE` are not (one call renders one image). Its cases are `tests/data/preview-cases.json` (`make_reference.py functions` renders them with `detect_systems` fixed to `win_dev`; `functions.rs` compares pixel-exact). The CLI reaches it through the hidden `--_preview` (ADR-037).

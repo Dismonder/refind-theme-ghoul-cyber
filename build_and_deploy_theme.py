@@ -29,7 +29,6 @@ import contextlib
 import dataclasses
 import datetime as dt
 import hashlib
-import http.client
 import json
 import math
 import os
@@ -1467,9 +1466,9 @@ def meaningful_bbox(image) -> tuple[int, int, int, int]:
     """Find visible content while ignoring isolated edge-noise pixels."""
     alpha = image.getchannel("A")
     width, height = image.size
-    alpha_bytes = alpha.load()
-    rows = [sum(alpha_bytes[x, y] > 8 for x in range(width)) for y in range(height)]
-    cols = [sum(alpha_bytes[x, y] > 8 for y in range(height)) for x in range(width)]
+    # C-level histograms; bins above 8 are the pixels counted as visible
+    rows = [sum(alpha.crop((0, y, width, y + 1)).histogram()[9:]) for y in range(height)]
+    cols = [sum(alpha.crop((x, 0, x + 1, height)).histogram()[9:]) for x in range(width)]
     min_row_pixels = max(2, width // 200)
     min_col_pixels = max(2, height // 200)
     active_rows = [index for index, count in enumerate(rows) if count >= min_row_pixels]
@@ -3512,11 +3511,12 @@ def render_preview(
     pitch = big_px * 1.135
     left = (preview.width - pitch * (len(cards) - 1)) / 2
     row_y = preview.height * 0.5
-    frame = tint(
-        render_cyber_selection_frame(
-            assets["selection_box"], round(big_px * options["layout.selection_scale"])
-        )
-    )
+    box = assets["selection_box"]
+    frame_size = round(big_px * options["layout.selection_scale"])
+    key = ("frame", str(box), box.stat().st_mtime, box.stat().st_size, frame_size, accent)
+    if key not in _PREVIEW_CACHE:
+        _PREVIEW_CACHE[key] = tint(render_cyber_selection_frame(box, frame_size))
+    frame = _PREVIEW_CACHE[key]
     for index, (card_key, card_path) in enumerate(cards):
         cx = left + index * pitch
         if index == 0:
@@ -6575,6 +6575,8 @@ def fetch_refind_zip(local: Path | None = None, runner=run_command) -> bytes:
                 "nothing was changed"
             )
         return data
+    import http.client  # only the download path needs it
+
     print(f"downloading rEFInd {REFIND_VERSION}...", flush=True)
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="ghoul-cyber-dl-") as raw:
